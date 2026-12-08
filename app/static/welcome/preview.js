@@ -2,8 +2,35 @@ const encoded = JSON.parse(document.querySelector('#agreement-pdf').textContent)
 const binary = atob(encoded);
 const bytes = new Uint8Array(binary.length);
 for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-const agreementUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-document.querySelector('#agreement-frame').src = agreementUrl + '#view=Fit';
+
+const agreementFrame = document.querySelector('#agreement-frame');
+
+function renderAgreement() {
+  if (typeof pdfjsLib !== 'object' || !pdfjsLib.getDocument) {
+    agreementFrame.textContent = 'The agreement could not be shown.';
+    return;
+  }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = agreementFrame.dataset.worker;
+  const width = Math.max(280, agreementFrame.clientWidth - 24);
+  pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise.then(async pdf => {
+    agreementFrame.replaceChildren();
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const base = page.getViewport({ scale: 1 });
+      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      const viewport = page.getViewport({ scale: (width / base.width) * ratio });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      agreementFrame.append(canvas);
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    }
+  }).catch(() => {
+    agreementFrame.textContent = 'The agreement could not be shown.';
+  });
+}
+
+renderAgreement();
 
 const form = document.querySelector('#confirm');
 const signatureCanvas = document.querySelector('#signature-pad');

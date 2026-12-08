@@ -59,7 +59,9 @@ td, th { text-align: left; padding: 8px; border-bottom: 1px solid #cbd4de; verti
 .form-step > .step-next[hidden] { display: none; }
 .form-error { color: #8a1f1f; font-weight: 700; }
 #resend-code { background: white; color: #193d61; border: 1px solid #193d61; }
-.agreement-frame { display: block; width: calc(100% - 56px); height: auto; aspect-ratio: 210 / 320; min-height: 720px; margin: 0 28px 16px; border: 1px solid #cbd4de; border-radius: 8px; background: white; }
+.agreement-frame { display: block; width: calc(100% - 56px); margin: 0 28px 16px; padding: 12px; border: 1px solid #cbd4de; border-radius: 8px; background: #e7eef5; }
+.agreement-frame canvas { display: block; width: 100%; height: auto; margin: 0 auto 12px; background: white; }
+.agreement-frame canvas:last-child { margin-bottom: 0; }
 .sign-panel { margin: 12px 28px 12px; padding: 4px 18px 8px; border: 1px solid #c5d3e2; border-radius: 8px; background: #f4f7fb; }
 .sign-panel h2 { margin: 8px 0; }
 .preview-back { display: block; width: fit-content; margin: 8px auto 20px; color: #193d61; font-weight: 700; text-align: center; }

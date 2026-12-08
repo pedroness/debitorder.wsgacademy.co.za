@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-src blob:; object-src blob:; form-action 'self'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'">
   <title>Review and sign</title>
   <link rel="stylesheet" href="{% static 'welcome/form.css' %}">
 </head>
@@ -37,11 +37,12 @@
       <button type="submit" id="confirm-sign">Confirm and sign</button>
     </div>
   </form>
-  <iframe id="agreement-frame" class="agreement-frame" title="Agreement"></iframe>
+  <div id="agreement-frame" class="agreement-frame" role="region" aria-label="Agreement" data-worker="{% static 'welcome/pdfjs/pdf.worker.min.js' %}"></div>
   <button type="button" id="back-to-sign">Back to sign</button>
   <a class="preview-back" href="{% url 'welcome:home' %}">Back to the form</a>
   <footer>© WSG ACADEMY - 2026</footer>
 </main>
+<script src="{% static 'welcome/pdfjs/pdf.min.js' %}"></script>
 <script src="{% static 'welcome/preview.js' %}"></script>
 </body>
 </html>
