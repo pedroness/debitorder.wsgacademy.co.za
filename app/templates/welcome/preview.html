@@ -26,6 +26,7 @@
     <div class="sign-panel">
       <h2>Signature</h2>
       <p>Use your finger or mouse to sign here to agree.</p>
+      <button type="button" id="review-agreement">Review agreement</button>
       <div class="signature-pad">
         <canvas id="signature-pad"></canvas>
       </div>
@@ -36,6 +37,7 @@
     </div>
   </form>
   <iframe id="agreement-frame" class="agreement-frame" title="Agreement"></iframe>
+  <button type="button" id="back-to-sign">Back to sign</button>
   <a class="preview-back" href="{% url 'welcome:home' %}">Back to the form</a>
   <footer>© WSG ACADEMY - 2026</footer>
 </main>

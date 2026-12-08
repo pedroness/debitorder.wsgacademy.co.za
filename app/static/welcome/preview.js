@@ -88,3 +88,11 @@ form.addEventListener('submit', event => {
   signatureError.hidden = false;
   signatureCanvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
+
+document.querySelector('#review-agreement').addEventListener('click', () => {
+  document.querySelector('#agreement-frame').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+document.querySelector('#back-to-sign').addEventListener('click', () => {
+  document.querySelector('.sign-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});

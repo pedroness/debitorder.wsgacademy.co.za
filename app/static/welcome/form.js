@@ -286,6 +286,8 @@ function updateCart() {
     valid = false;
   }
   cartTotal.value = valid ? moneyFormat.format(total) : '—';
+  const packagePrompt = document.querySelector('#package-prompt');
+  if (packagePrompt) packagePrompt.hidden = cart.length > 0;
   const cartNext = document.querySelector('#step-cart .step-next');
   if (cartNext) cartNext.hidden = cart.length === 0;
   scheduleSave();
@@ -327,6 +329,8 @@ packageQty.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('pageshow', updateCart);
+const DATE_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+let dateFieldCount = 0;
 updateCart();
 
 const debitDay = intake.elements.namedItem('day');
@@ -472,155 +476,288 @@ signedAt.addEventListener('focus', () => requestSigningLocation(false));
 function enhanceDateInput(input) {
   if (input.readOnly || input.dataset.dateParts) return;
   input.dataset.dateParts = '1';
-  const entry = document.createElement('span');
-  entry.className = 'date-entry';
-  const limits = { year: 4, month: 2, day: 2 };
-  const parts = ['year', 'month', 'day'].map(name => {
-    const field = document.createElement('input');
-    field.type = 'text';
-    field.inputMode = 'numeric';
-    field.autocomplete = input.name === 'birthday' ? 'bday-' + name : 'off';
-    field.placeholder = { year: 'YYYY', month: 'MM', day: 'DD' }[name];
-    field.setAttribute('aria-label', name.charAt(0).toUpperCase() + name.slice(1));
-    field.dataset.part = name;
-    field.dataset.max = String(limits[name]);
-    return field;
-  });
-  const separator = () => {
-    const mark = document.createElement('span');
-    mark.className = 'date-sep';
-    mark.textContent = '/';
-    mark.setAttribute('aria-hidden', 'true');
-    return mark;
-  };
-  const open = document.createElement('button');
-  open.type = 'button';
-  open.className = 'date-open';
-  open.setAttribute('aria-label', 'Choose date');
-  open.textContent = '📅';
+  dateFieldCount += 1;
+
+  const label = input.closest('label');
+  const captionText = label
+    ? [...label.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim()
+    : 'Date';
+  const field = document.createElement('span');
+  field.className = 'date-field';
+  const caption = document.createElement('span');
+  caption.className = 'date-caption';
+  caption.id = 'date-caption-' + dateFieldCount;
+  caption.textContent = captionText || 'Date';
+  const wheels = document.createElement('span');
+  wheels.className = 'date-wheels';
+  field.append(caption, wheels);
   input.classList.add('date-native');
   input.tabIndex = -1;
-  input.before(entry);
-  entry.append(parts[0], separator(), parts[1], separator(), parts[2], open, input);
+  wheels.append(input);
+  if (label && label.parentNode) label.replaceWith(field);
+  else if (label) {
+    label.classList.add('date-field');
+    label.replaceChildren(caption, wheels);
+    label.addEventListener('click', event => {
+      if (!event.target.closest('button')) event.preventDefault();
+    });
+  } else if (input.parentNode) input.replaceWith(field);
+  const error = document.createElement('span');
+  error.className = 'form-error';
+  error.hidden = true;
+  error.textContent = 'Enter a complete date';
+  wheels.after(error);
 
-  const nextPart = field => parts[parts.indexOf(field) + 1] || null;
-  const previousPart = field => parts[parts.indexOf(field) - 1] || null;
+  const today = johannesburgDateParts();
+  let earliestYear = today.year - 100;
+  let latestYear = today.year;
 
-  function isoFromParts() {
-    const [year, month, day] = parts.map(field => field.value);
-    if (!/^\d{4}$/.test(year) || !/^\d{2}$/.test(month) || !/^\d{2}$/.test(day)) return '';
-    const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
-    if (date.getUTCFullYear() !== Number(year) || date.getUTCMonth() !== Number(month) - 1 || date.getUTCDate() !== Number(day)) return '';
-    return year + '-' + month + '-' + day;
+  function parseIso(iso) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+    return { year, month, day };
   }
 
+  const parsed = parseIso(input.value);
+  if (parsed && parsed.year < earliestYear) earliestYear = parsed.year;
+  if (parsed && parsed.year > latestYear) latestYear = parsed.year;
+  const years = [];
+  for (let year = latestYear; year >= earliestYear; year -= 1) years.push(year);
+
+  let chosen = parsed;
+  let touched = Boolean(parsed);
+  if (!chosen) {
+    const fallback = new Date(Date.UTC(today.year - 18, today.month - 1, today.day));
+    chosen = {
+      year: fallback.getUTCFullYear(),
+      month: fallback.getUTCMonth() + 1,
+      day: fallback.getUTCDate()
+    };
+  }
+
+  const columns = {};
+  let listen = false;
+
+  function daysInMonth(year, month) {
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  }
+
+  function pad(number) {
+    return String(number).padStart(2, '0');
+  }
+
+  function makeColumn(name, title) {
+    const column = document.createElement('span');
+    column.className = 'date-wheel';
+    const heading = document.createElement('span');
+    heading.className = 'date-wheel-label';
+    heading.textContent = title;
+    const view = document.createElement('span');
+    view.className = 'date-wheel-view';
+    const list = document.createElement('span');
+    list.className = 'date-wheel-list';
+    list.tabIndex = 0;
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-labelledby', caption.id);
+    list.setAttribute('aria-label', caption.textContent + ' ' + title);
+    const highlight = document.createElement('span');
+    highlight.className = 'date-wheel-highlight';
+    highlight.setAttribute('aria-hidden', 'true');
+    view.append(list, highlight);
+    column.append(heading, view);
+    columns[name] = { list, value: null, timer: 0, aligning: false };
+    return column;
+  }
+
+  wheels.insertBefore(makeColumn('day', 'Day'), input);
+  wheels.insertBefore(makeColumn('month', 'Month'), input);
+  wheels.insertBefore(makeColumn('year', 'Year'), input);
+
   function publish() {
-    const iso = isoFromParts();
-    parts.forEach(field => field.setCustomValidity(''));
+    if (!touched) return;
+    const iso = String(chosen.year) + '-' + pad(chosen.month) + '-' + pad(chosen.day);
+    error.hidden = true;
+    columns.day.list.removeAttribute('aria-invalid');
     if (input.value === iso) return;
     input.value = iso;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
-  function fillParts(iso) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-    parts[0].value = match ? match[1] : '';
-    parts[1].value = match ? match[2] : '';
-    parts[2].value = match ? match[3] : '';
+  function markSelected(name) {
+    const column = columns[name];
+    [...column.list.children].forEach(option => {
+      if (!option.dataset.value) return;
+      const selected = Number(option.dataset.value) === column.value;
+      option.classList.toggle('is-selected', selected);
+      option.setAttribute('aria-selected', selected ? 'true' : 'false');
+    });
   }
 
-  function focusPart(field) {
-    if (!field) return;
-    field.focus();
-    field.select();
+  function optionTop(list, value) {
+    const option = [...list.children].find(item => Number(item.dataset.value) === Number(value));
+    if (!option) return 0;
+    return option.offsetTop - (list.clientHeight - option.offsetHeight) / 2;
   }
 
-  function replacePart(field, digits) {
-    if (!field) return;
-    const max = Number(field.dataset.max);
-    const clean = digits.replace(/\D/g, '');
-    field.focus();
-    field.value = clean.slice(0, max);
-    field.setSelectionRange(field.value.length, field.value.length);
+  function alignColumn(name) {
+    const column = columns[name];
+    window.clearTimeout(column.timer);
+    const list = column.list;
+    if (!list.clientHeight) return;
+    column.aligning = true;
+    list.scrollTo({ top: Math.max(0, optionTop(list, column.value)), behavior: 'auto' });
+    window.setTimeout(() => { column.aligning = false; }, 80);
+  }
+
+  function fillColumn(name, items, selected) {
+    const column = columns[name];
+    column.value = selected;
+    const list = column.list;
+    list.replaceChildren();
+    const spacer = () => {
+      const node = document.createElement('span');
+      node.className = 'date-wheel-spacer';
+      node.setAttribute('aria-hidden', 'true');
+      return node;
+    };
+    list.append(spacer());
+    items.forEach(item => {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'date-wheel-option';
+      option.tabIndex = -1;
+      option.setAttribute('role', 'option');
+      option.dataset.value = String(item.value);
+      option.textContent = item.label;
+      option.setAttribute('aria-selected', item.value === selected ? 'true' : 'false');
+      if (item.value === selected) option.classList.add('is-selected');
+      option.addEventListener('click', () => selectValue(name, item.value));
+      list.append(option);
+    });
+    list.append(spacer());
+  }
+
+  function rebuildDays() {
+    const count = daysInMonth(chosen.year, chosen.month);
+    if (chosen.day > count) chosen.day = count;
+    const items = [];
+    for (let day = 1; day <= count; day += 1) items.push({ value: day, label: String(day) });
+    fillColumn('day', items, chosen.day);
+  }
+
+  function selectValue(name, value) {
+    listen = true;
+    touched = true;
+    chosen[name] = value;
+    columns[name].value = value;
+    if (name !== 'day') rebuildDays();
+    markSelected(name);
+    alignColumn(name);
+    if (name !== 'day') alignColumn('day');
     publish();
-    if (clean.length > max) replacePart(nextPart(field), clean.slice(max));
-    else if (field.value.length === max) focusPart(nextPart(field));
   }
 
-  parts.forEach(field => {
-    field.addEventListener('keydown', event => {
-      const max = Number(field.dataset.max);
-      const previous = previousPart(field);
-      const following = nextPart(field);
-      if (event.key === 'Backspace' && field.value === '' && field.selectionStart === 0 && previous) {
-        event.preventDefault();
-        previous.focus();
-        previous.setSelectionRange(previous.value.length, previous.value.length);
+  function valueFromScroll(name) {
+    const column = columns[name];
+    const list = column.list;
+    const center = list.scrollTop + list.clientHeight / 2;
+    let best = null;
+    let bestDistance = Infinity;
+    [...list.children].forEach(option => {
+      if (!option.dataset.value) return;
+      const middle = option.offsetTop + option.offsetHeight / 2;
+      const distance = Math.abs(middle - center);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = option;
+      }
+    });
+    return best ? Number(best.dataset.value) : column.value;
+  }
+
+  function settle(name) {
+    const column = columns[name];
+    if (column.aligning || !listen) return;
+    const value = valueFromScroll(name);
+    if (value === chosen[name]) {
+      markSelected(name);
+      return;
+    }
+    touched = true;
+    chosen[name] = value;
+    column.value = value;
+    markSelected(name);
+    if (name !== 'day') {
+      rebuildDays();
+      alignColumn('day');
+    }
+    publish();
+  }
+
+  function renderColumns() {
+    rebuildDays();
+    fillColumn('month', DATE_MONTHS.map((monthName, index) => ({ value: index + 1, label: monthName })), chosen.month);
+    fillColumn('year', years.map(year => ({ value: year, label: String(year) })), chosen.year);
+    ['day', 'month', 'year'].forEach(alignColumn);
+    publish();
+  }
+
+  ['day', 'month', 'year'].forEach(name => {
+    const list = columns[name].list;
+    const arm = () => { listen = true; };
+    list.addEventListener('pointerdown', arm);
+    list.addEventListener('wheel', arm, { passive: true });
+    list.addEventListener('scroll', () => {
+      if (!listen) return;
+      const column = columns[name];
+      window.clearTimeout(column.timer);
+      column.timer = window.setTimeout(() => settle(name), 120);
+    });
+    list.addEventListener('scrollend', () => {
+      if (columns[name].aligning) {
+        columns[name].aligning = false;
         return;
       }
-      if ((event.key === 'ArrowRight' && field.selectionStart === field.value.length) || event.key === '/' || event.key === '-') {
-        if (following) {
-          event.preventDefault();
-          focusPart(following);
-        }
-        return;
-      }
-      if (event.key === 'ArrowLeft' && field.selectionStart === 0 && previous) {
-        event.preventDefault();
-        previous.focus();
-        previous.setSelectionRange(previous.value.length, previous.value.length);
-        return;
-      }
-      if (!/^\d$/.test(event.key)) return;
+      settle(name);
+    });
+    list.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
       event.preventDefault();
-      const start = field.selectionStart;
-      const end = field.selectionEnd;
-      const merged = field.value.slice(0, start) + event.key + field.value.slice(end);
-      field.value = merged.slice(0, max);
-      field.setSelectionRange(Math.min(start + 1, field.value.length), Math.min(start + 1, field.value.length));
-      publish();
-      if (merged.length > max && following) replacePart(following, merged.slice(max));
-      else if (field.value.length === max) focusPart(following);
-    });
-    field.addEventListener('input', () => {
-      const max = Number(field.dataset.max);
-      const clean = field.value.replace(/\D/g, '');
-      field.value = clean.slice(0, max);
-      publish();
-      if (clean.length > max) replacePart(nextPart(field), clean.slice(max));
-      else if (field.value.length === max && document.activeElement === field) focusPart(nextPart(field));
-    });
-    field.addEventListener('paste', event => {
-      const text = (event.clipboardData || window.clipboardData).getData('text');
-      const digits = text.replace(/\D/g, '');
-      if (!digits) return;
-      event.preventDefault();
-      replacePart(field, digits);
-    });
-    field.addEventListener('blur', () => {
-      if ((field.dataset.part === 'month' || field.dataset.part === 'day') && /^\d$/.test(field.value)) {
-        field.value = field.value.padStart(2, '0');
-        publish();
-      }
+      const values = [...list.children].filter(option => option.dataset.value).map(option => Number(option.dataset.value));
+      const index = values.indexOf(chosen[name]);
+      const next = event.key === 'ArrowDown' ? Math.min(values.length - 1, index + 1) : Math.max(0, index - 1);
+      if (values[next] === undefined) return;
+      selectValue(name, values[next]);
     });
   });
 
-  open.addEventListener('click', () => {
-    if (typeof input.showPicker === 'function') {
-      try { input.showPicker(); } catch (error) { input.focus(); }
-    } else input.focus();
-  });
   input.addEventListener('input', () => {
-    if (parts.includes(document.activeElement)) return;
-    fillParts(input.value);
+    if (wheels.contains(document.activeElement)) return;
+    const next = parseIso(input.value);
+    if (!next) return;
+    if (touched && next.year === chosen.year && next.month === chosen.month && next.day === chosen.day) return;
+    touched = true;
+    chosen = next;
+    renderColumns();
   });
+
   input.addEventListener('invalid', event => {
     event.preventDefault();
-    const target = parts.find(field => field.value.length < Number(field.dataset.max)) || parts[0];
-    target.setCustomValidity('Enter a complete date');
-    target.reportValidity();
+    error.hidden = false;
+    columns.day.list.setAttribute('aria-invalid', 'true');
+    columns.day.list.focus();
   });
-  fillParts(input.value);
+
+  const visibility = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) ['day', 'month', 'year'].forEach(alignColumn);
+  });
+  visibility.observe(wheels);
+  renderColumns();
 }
 
 document.querySelectorAll('#intake input[type="date"]').forEach(enhanceDateInput);

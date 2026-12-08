@@ -1,0 +1,52 @@
+name: Deployment Work Flow
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to productionserver
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: 156.38.229.227
+          username: devsys
+          password: ${{ secrets.SFTP_PASSWORD }}
+          port: 2734
+          script: |
+            cd /home/devsys/debitorder.wsgacademy.co.za
+            git pull
+            # Rebuild and restart containers with migrations
+            docker-compose -p wsg_main build web
+            # Run migrations inside the web container
+            docker-compose -p wsg_main run --rm web python manage.py migrate
+            # Restart the services
+            docker-compose -p wsg_main up -d
+
+  deploy_dev:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to development server
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: 156.38.229.227
+          username: devsys
+          password: ${{ secrets.SFTP_PASSWORD }}
+          port: 2734
+          script: |
+            cd /home/devsys/dev.debitorder.wsgacademy.co.za
+            git pull
+            # Rebuild and restart containers with migrations
+            docker-compose -p wsg_dev build web
+            # Run migrations inside the web container
+            docker-compose -p wsg_dev run --rm web python manage.py migrate
+            # Restart the services
+            docker-compose -p wsg_dev up -d

@@ -66,11 +66,21 @@ td, th { text-align: left; padding: 8px; border-bottom: 1px solid #cbd4de; verti
 .signature-pad { margin: 8px 0; border: 1px solid #78899d; border-radius: 6px; background: white; touch-action: none; }
 .signature-pad canvas { display: block; width: 100%; height: 160px; }
 #signature-clear { margin: 0 0 16px; background: #5a6b7d; }
-.date-entry { position: relative; display: flex; align-items: center; gap: 2px; width: 100%; min-height: 44px; margin-top: 5px; padding: 0 8px; border: 1px solid #78899d; border-radius: 6px; background: white; }
-.date-entry input { display: inline-block; width: auto; min-height: 0; margin: 0; padding: 8px 0; border: 0; background: transparent; text-align: center; }
-.date-entry input[data-part="year"] { width: 5ch; }
-.date-entry input[data-part="month"],
-.date-entry input[data-part="day"] { width: 3ch; }
-.date-entry .date-sep { color: #526171; }
-.date-entry .date-open { margin-left: auto; padding: 4px 8px; background: transparent; color: #193d61; }
+.package-prompt { margin: 12px 0 8px; padding: 10px 12px; border-radius: 6px; background: #fff6d8; color: #0e2c4a; font-weight: 700; }
+.package-prompt[hidden] { display: none; }
+#review-agreement, #back-to-sign { display: block; width: fit-content; margin: 8px auto 16px; }
+.date-field { display: block; font-weight: 600; }
+.date-caption { display: block; }
+.date-wheels { --date-wheel-item: 36px; --date-wheel-view: 180px; position: relative; display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) 5.2rem; gap: 8px; width: 100%; margin-top: 5px; }
+.date-wheel-label { display: block; margin-bottom: 4px; color: #526171; font-size: 0.75rem; font-weight: 700; text-align: center; }
+.date-wheel-view { display: block; position: relative; height: var(--date-wheel-view); overflow: hidden; border: 1px solid #78899d; border-radius: 6px; background: white; }
+.date-wheel-view::before, .date-wheel-view::after { content: ""; position: absolute; left: 0; right: 0; height: 64px; z-index: 1; pointer-events: none; }
+.date-wheel-view::before { top: 0; background: linear-gradient(#fff, rgba(255, 255, 255, 0)); }
+.date-wheel-view::after { bottom: 0; background: linear-gradient(rgba(255, 255, 255, 0), #fff); }
+.date-wheel-highlight { position: absolute; left: 4px; right: 4px; top: calc((var(--date-wheel-view) - var(--date-wheel-item)) / 2); height: var(--date-wheel-item); border-radius: 6px; background: rgba(25, 61, 97, 0.12); pointer-events: none; }
+.date-wheel-list { display: block; position: relative; height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; }
+.date-wheel-list::-webkit-scrollbar { display: none; }
+.date-wheel-spacer { display: block; height: calc((var(--date-wheel-view) - var(--date-wheel-item)) / 2); }
+.date-wheel-option, #cart-lines .date-wheel-option { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--date-wheel-item); min-height: 0; margin: 0; padding: 0; border-radius: 0; background: transparent; color: #526171; font-weight: 500; scroll-snap-align: center; }
+.date-wheel-option.is-selected, #cart-lines .date-wheel-option.is-selected { color: #0e2c4a; font-weight: 700; }
 .date-native { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
