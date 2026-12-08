@@ -1,0 +1,148 @@
+import base64
+from pathlib import Path
+
+from django.conf import settings
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
+from django.views.decorators.http import require_GET, require_http_methods
+
+from .addresses import AddressLookupError, reverse_address, search_addresses
+from .documents import FormError, build_document, form_context, signature_png
+from .models import Contract
+from .otp import check_code, confirmation_notice, issue_code
+
+
+def home(request):
+    return render(request, "welcome/form.html", form_context())
+
+
+@require_GET
+def address_search(request):
+    try:
+        results = search_addresses(request.GET.get("q", ""))
+    except AddressLookupError:
+        results = []
+    return JsonResponse({"results": results})
+
+
+@require_GET
+def address_here(request):
+    try:
+        latitude = float(request.GET.get("lat", ""))
+        longitude = float(request.GET.get("lon", ""))
+    except ValueError:
+        return JsonResponse({"address": ""})
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        return JsonResponse({"address": ""})
+    try:
+        address = reverse_address(latitude, longitude)
+    except AddressLookupError:
+        address = ""
+    return JsonResponse({"address": address})
+
+
+def agreement_pdf(document, signature=b""):
+    logo = (Path(settings.BASE_DIR) / "static" / "welcome" / "wsg-logo.png").resolve().as_uri()
+    signature_uri = ""
+    if signature:
+        signature_uri = "data:image/png;base64," + base64.b64encode(signature).decode("ascii")
+    html = render_to_string(
+        "welcome/pdf.html",
+        {"values": document, "logo_uri": logo, "signature_uri": signature_uri},
+    )
+    from weasyprint import HTML
+
+    return HTML(string=html).write_pdf()
+
+
+def posted_fields(data):
+    return [
+        {"name": key, "value": value}
+        for key, values in data.lists()
+        if key not in {"csrfmiddlewaretoken", "signature"}
+        for value in values
+    ]
+
+
+@require_http_methods(["GET", "POST"])
+def preview(request):
+    if request.method == "GET":
+        return redirect("welcome:home")
+    try:
+        document = build_document(request.POST)
+    except FormError as exc:
+        context = form_context(request.POST, exc.message)
+        return render(request, "welcome/form.html", context, status=400)
+    pdf_bytes = agreement_pdf(document)
+    return render(request, "welcome/preview.html", {
+        "pdf_b64": base64.b64encode(pdf_bytes).decode("ascii"),
+        "fields": posted_fields(request.POST),
+    })
+
+
+@require_http_methods(["GET", "POST"])
+def pdf(request):
+    if request.method == "GET":
+        return redirect("welcome:home")
+    previewing = request.POST.get("preview") == "1"
+    try:
+        document = build_document(request.POST)
+        raw_signature = request.POST.get("signature", "")
+        if previewing and not raw_signature.strip():
+            signature = b""
+        else:
+            signature = signature_png(raw_signature)
+    except FormError as exc:
+        context = form_context(request.POST, exc.message)
+        return render(request, "welcome/form.html", context, status=400)
+
+    pdf_bytes = agreement_pdf(document, signature)
+    if previewing:
+        response = HttpResponse(pdf_bytes, content_type="application/pdf")
+        response["Content-Disposition"] = 'inline; filename="wsg-forms.pdf"'
+        return response
+
+    contract = Contract.objects.create(
+        reference=document["reference"],
+        payload=document,
+        signature_png=signature,
+        pdf=pdf_bytes,
+    )
+    issue_code(contract)
+    request.session["signed_contract_id"] = contract.pk
+    response = redirect("welcome:confirm")
+    response.delete_cookie("wsg_draft", samesite="Lax")
+    return response
+
+
+def signed_contract(request):
+    contract_id = request.session.get("signed_contract_id")
+    if not contract_id:
+        return None
+    return Contract.objects.filter(pk=contract_id).first()
+
+
+def welcome(request):
+    return render(request, "welcome/welcome.html")
+
+
+@require_http_methods(["GET", "POST"])
+def confirm(request):
+    contract = signed_contract(request)
+    if contract is None:
+        return redirect("welcome:home")
+    if contract.otp_confirmed:
+        return welcome(request)
+    error = ""
+    if request.method == "POST" and request.POST.get("resend") == "1":
+        issue_code(contract)
+    elif request.method == "POST":
+        error = check_code(contract, request.POST.get("code", ""))
+        if not error:
+            return welcome(request)
+    return render(request, "welcome/confirm.html", {
+        "contract": contract,
+        "notice": confirmation_notice(contract),
+        "error": error,
+    })

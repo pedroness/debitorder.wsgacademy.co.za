@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-src blob:; form-action 'self'; base-uri 'none'">
+  <title>Review and sign</title>
+  <link rel="stylesheet" href="{% static 'welcome/form.css' %}">
+</head>
+<body>
+<main>
+  <header class="brand">
+    <img src="{% static 'welcome/wsg-logo.png' %}" alt="WSG" width="88" height="88">
+    <div>
+      <h1>Review and sign</h1>
+      <p class="form-intro">The agreement can be viewed below.</p>
+    </div>
+  </header>
+  {{ pdf_b64|json_script:"agreement-pdf" }}
+  <form id="confirm" method="post" action="{% url 'welcome:pdf' %}">
+    {% csrf_token %}
+    {% for field in fields %}
+    <input type="hidden" name="{{ field.name }}" value="{{ field.value }}">
+    {% endfor %}
+    <div class="sign-panel">
+      <h2>Signature</h2>
+      <p>Use your finger or mouse to sign here to agree.</p>
+      <div class="signature-pad">
+        <canvas id="signature-pad"></canvas>
+      </div>
+      <p id="signature-error" class="form-error" hidden>Please sign before confirming.</p>
+      <button type="button" id="signature-clear">Clear</button>
+      <input type="hidden" name="signature" value="">
+      <button type="submit" id="confirm-sign">Confirm and sign</button>
+    </div>
+  </form>
+  <iframe id="agreement-frame" class="agreement-frame" title="Agreement"></iframe>
+  <a class="preview-back" href="{% url 'welcome:home' %}">Back to the form</a>
+  <footer>© WSG ACADEMY - 2026</footer>
+</main>
+<script src="{% static 'welcome/preview.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{% load static %}
+<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'">
+  <title>Confirm the code</title>
+  <link rel="stylesheet" href="{% static 'welcome/form.css' %}">
+</head>
+<body>
+<main>
+  <header class="brand">
+    <img src="{% static 'welcome/wsg-logo.png' %}" alt="WSG" width="88" height="88">
+    <div>
+      <h1>Confirm the code</h1>
+      <p class="form-intro">{{ notice }}</p>
+    </div>
+  </header>
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  {% if contract.otp_channel %}
+  <form method="post" action="{% url 'welcome:confirm' %}">
+    {% csrf_token %}
+    <label>Confirmation code
+      <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+    </label>
+    <div class="step-actions">
+      <button type="submit">Confirm code</button>
+    </div>
+  </form>
+  {% endif %}
+  <form method="post" action="{% url 'welcome:confirm' %}">
+    {% csrf_token %}
+    <input type="hidden" name="resend" value="1">
+    <button type="submit" id="resend-code">Send a new code</button>
+  </form>
+  <footer>© WSG ACADEMY - 2026</footer>
+</main>
+</body>
+</html>

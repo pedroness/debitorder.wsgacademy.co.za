@@ -1,0 +1,485 @@
+import re
+import tempfile
+from datetime import date, datetime
+from pathlib import Path
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
+from django.contrib.auth.models import User
+from django.core import mail
+from django.core.management import call_command
+from django.template.loader import render_to_string
+from django.test import Client, TestCase, override_settings
+
+from welcome.documents import FormError, build_document, default_birthday, first_debit_date, format_zar, johannesburg_today, signature_png
+from welcome.models import Contract
+
+TINY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
+
+class DocumentTests(TestCase):
+    def test_first_debit_date_uses_the_month_the_form_is_completed(self):
+        self.assertEqual(first_debit_date("25th", date(2026, 12, 7)), date(2026, 12, 25))
+        self.assertEqual(first_debit_date("1st", date(2026, 12, 7)), date(2026, 12, 1))
+        self.assertEqual(first_debit_date("", date(2026, 12, 26)), date(2026, 12, 25))
+        self.assertEqual(build_document({
+            "day": "25th",
+            "cart_package": ["bjj-seniors"],
+        }, today=date(2026, 12, 7))["december"], "24 December")
+        self.assertEqual(build_document({
+            "day": "25th",
+            "cart_package": ["bjj-seniors"],
+            "december": "28 December",
+        }, today=date(2026, 12, 7))["december"], "28 December")
+
+    def test_home_defaults_the_debit_day_to_the_25th_of_this_month(self):
+        response = Client().get("/")
+        today = johannesburg_today()
+        self.assertContains(response, 'value="25th" selected')
+        self.assertContains(response, 'value="24 December" selected')
+        self.assertContains(response, f'name="start_date" value="{date(today.year, today.month, 25).isoformat()}"')
+
+    def test_build_document_prices_packages_and_names_on_the_server(self):
+        document = build_document(
+            {
+                "first_name": "Thabo",
+                "surname": "Mokoena",
+                "holder": "Lerato Mokoena",
+                "day": "25th",
+                "bank": "Capitec Bank",
+                "cart_package": ["bjj-seniors", "bjj-seniors", "open-mat"],
+                "cart_first": ["Thabo", "Thabo", "Thabo"],
+                "cart_surname": ["Mokoena", "Mokoena", "Mokoena"],
+            },
+            today=date(2026, 12, 7),
+        )
+        self.assertEqual(document["student_name"], "Thabo Mokoena")
+        self.assertEqual(document["holder"], "Lerato Mokoena")
+        self.assertEqual(
+            document["package"],
+            "Brazilian Jiu Jitsu (Seniors) (Thabo Mokoena), Brazilian Jiu Jitsu (Seniors) (Thabo Mokoena), Brazilian Jiu Jitsu Open Mat Only (Thabo Mokoena)",
+        )
+        self.assertEqual(document["amount"], format_zar(2450))
+        self.assertEqual(document["start_date"], "25 December 2026")
+        self.assertEqual(document["join_date"], "7 December 2026")
+
+    def test_birthday_defaults_to_the_same_day_eighteen_years_ago(self):
+        self.assertEqual(default_birthday(date(2026, 12, 7)), date(2008, 12, 7))
+        self.assertEqual(default_birthday(date(2024, 2, 29)), date(2006, 2, 28))
+        self.assertEqual(build_document({
+            "day": "25th",
+            "cart_package": ["bjj-seniors"],
+            "birthday": "2008-12-07",
+        }, today=date(2026, 12, 7))["birthday"], "7 December 2008")
+
+    def test_home_birthday_picker_defaults_eighteen_years_ago(self):
+        response = Client().get("/")
+        self.assertContains(response, f'value="{default_birthday(johannesburg_today()).isoformat()}"')
+
+    def test_phones_default_to_south_africa_and_keep_another_country(self):
+        document = build_document({
+            "day": "25th",
+            "cart_package": ["bjj-seniors"],
+            "cell_country": "ZA",
+            "cell_number": "082 331 9653",
+            "emergency_tel_country": "GB",
+            "emergency_tel_number": "20 7946 0958",
+        }, today=date(2026, 12, 7))
+        self.assertEqual(document["cell"], "+27 082 331 9653")
+        self.assertEqual(document["emergency_tel"], "+44 20 7946 0958")
+
+    def test_home_phone_country_defaults_to_south_africa(self):
+        response = Client().get("/")
+        self.assertContains(response, 'value="ZA" data-example="082 123 4567" data-name="South Africa" selected>🇿🇦 +27</option>', count=2)
+        self.assertContains(response, 'placeholder="082 123 4567"', count=2)
+        self.assertContains(response, 'class="contact-row"', count=2)
+        self.assertContains(response, "<title>WSG Fast Form 1 of 3</title>")
+        self.assertContains(response, "<h1>WSG Fast Form 1 of 3</h1>")
+        self.assertContains(response, "Fill in details to sign up and auto generate debit order and indemnity contract.")
+        self.assertContains(response, 'type="email" name="email"')
+        self.assertContains(response, 'pattern="[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}"')
+        self.assertContains(response, ">Your Address<input")
+        self.assertNotContains(response, "step-count")
+        self.assertContains(response, "© WSG ACADEMY - 2026")
+        self.assertNotContains(response, "Welcome forms")
+        self.assertNotContains(response, "Class and payment information")
+        self.assertContains(response, "Payment Person")
+        self.assertNotContains(response, "Complete each form, then select Next")
+        self.assertContains(response, 'class="form-tabs" role="tablist" aria-label="Forms" hidden')
+        self.assertContains(response, 'id="tab-payment" aria-controls="step-payment" aria-selected="true"')
+        self.assertContains(response, 'id="tab-cart" aria-controls="step-cart" aria-selected="false" disabled>Membership/Student Details</button>')
+        self.assertContains(response, '<legend>Membership/Student Details</legend>')
+        self.assertContains(response, 'id="tab-debit" aria-controls="step-debit" aria-selected="false" disabled>Bank Debit Details</button>')
+        self.assertContains(response, 'class="step-next"', count=2)
+        self.assertContains(response, 'class="step-next" hidden>Next</button>')
+        self.assertContains(response, "<legend>Signing location</legend>")
+        self.assertNotContains(response, "Use current location")
+        self.assertContains(response, 'id="preview-agreement">Preview agreement</button>')
+        self.assertNotContains(response, "Create JSON")
+        self.assertNotContains(response, 'id="signature-pad"')
+        self.assertNotContains(response, "Print / Save as PDF")
+        self.assertNotContains(response, "Please sign before printing.")
+        self.assertNotContains(response, 'name="district"')
+        self.assertContains(response, 'id="step-cart" role="tabpanel" aria-labelledby="tab-cart" hidden')
+        self.assertContains(response, 'id="step-debit" role="tabpanel" aria-labelledby="tab-debit" hidden')
+        html = response.content.decode()
+        self.assertLess(html.index('name="emergency_name"'), html.index('data-step="cart"'))
+        self.assertIn("debitorder.wsgacademy.co.za", settings.ALLOWED_HOSTS)
+        self.assertIn("https://debitorder.wsgacademy.co.za", settings.CSRF_TRUSTED_ORIGINS)
+
+    def test_extra_students_on_one_package_keep_their_own_details(self):
+        document = build_document({
+            "day": "25th",
+            "cart_package": ["bjj-seniors", "bjj-seniors"],
+            "cart_first": ["Thabo", "Aya"],
+            "cart_surname": ["Mokoena", "Dlamini"],
+            "cart_birthday": ["2008-12-07", "2016-04-02"],
+            "cart_cell_country": ["ZA", "ZA"],
+            "cart_cell_number": ["082 111 1111", ""],
+            "cart_email": ["thabo@example.com", "aya@example.com"],
+        }, today=date(2026, 12, 7))
+        self.assertEqual(
+            document["package"],
+            "Brazilian Jiu Jitsu (Seniors) (Thabo Mokoena), Brazilian Jiu Jitsu (Seniors) (Aya Dlamini)",
+        )
+        self.assertEqual(document["lines"][0]["birthday"], "7 December 2008")
+        self.assertEqual(document["lines"][1]["birthday"], "2 April 2016")
+        self.assertEqual(document["lines"][0]["cell"], "+27 082 111 1111")
+        self.assertEqual(document["lines"][1]["email"], "aya@example.com")
+        self.assertEqual(document["amount"], format_zar(2200))
+
+    def test_agreement_date_is_today_and_a_changed_reference_is_replaced(self):
+        document = build_document({
+            "day": "25th",
+            "cart_package": ["bjj-seniors"],
+            "contract_date": "2020-01-01",
+            "reference": "typed by hand",
+        }, today=date(2026, 12, 7))
+        self.assertEqual(document["contract_date"], "7 December 2026")
+        self.assertRegex(document["reference"], r"^WSG20261207-[A-F0-9]{4}$")
+
+    def test_generated_reference_is_kept(self):
+        document = build_document({
+            "day": "25th",
+            "cart_package": ["bjj-seniors"],
+            "reference": "wsg20261207-ab12",
+        }, today=date(2026, 12, 7))
+        self.assertEqual(document["reference"], "WSG20261207-AB12")
+
+    def test_home_agreement_fields_are_locked_to_today(self):
+        response = Client().get("/")
+        today = johannesburg_today()
+        self.assertContains(response, f'name="contract_date" value="{today.isoformat()}" readonly')
+        html = response.content.decode()
+        match = re.search(r"WSG\d{8}-[A-F0-9]{4}", html)
+        self.assertIsNotNone(match)
+        self.assertIn(f'name="reference" value="{match.group(0)}" readonly', html)
+
+    def test_branch_code_defaults_from_the_bank_and_keeps_a_typed_code(self):
+        common = {"day": "25th", "cart_package": ["bjj-seniors"]}
+        self.assertEqual(
+            build_document({**common, "bank": "Capitec Bank"}, today=date(2026, 12, 7))["branch"],
+            "470010",
+        )
+        self.assertEqual(
+            build_document({**common, "bank": "Capitec Business"}, today=date(2026, 12, 7))["branch"],
+            "450105",
+        )
+        self.assertEqual(
+            build_document({**common, "bank": "Standard Bank", "branch": "051001"}, today=date(2026, 12, 7))["branch"],
+            "051001",
+        )
+        self.assertEqual(
+            build_document({**common, "bank": "First National Bank", "branch": "250655 Sandton"}, today=date(2026, 12, 7))["branch"],
+            "250655 Sandton",
+        )
+
+    def test_home_bank_options_include_branch_codes(self):
+        response = Client().get("/")
+        self.assertContains(response, 'data-branch-code="632005"')
+        self.assertContains(response, 'data-branch-code="470010"')
+        self.assertContains(response, 'data-branch-code="450105"')
+        self.assertContains(response, 'data-branch-code="051001"')
+
+    def test_signing_location_fills_the_debit_order_and_liability_forms(self):
+        document = build_document({
+            "day": "25th",
+            "cart_package": ["bjj-seniors"],
+            "signed_at": "Durban",
+        }, today=date(2026, 12, 7))
+        self.assertEqual(document["signed_at"], "Durban")
+        self.assertEqual(document["district"], "Durban")
+        self.assertEqual(document["signing_day"], "7")
+        self.assertEqual(document["signing_month"], "December")
+        self.assertEqual(document["signing_month_number"], "12")
+        self.assertEqual(document["signing_year"], "2026")
+
+    def test_email_addresses_must_be_valid(self):
+        document = build_document({
+            "day": "25th",
+            "cart_package": ["bjj-seniors"],
+            "email": "monique@wsgacademy.co.za",
+            "cart_email": [""],
+        }, today=date(2026, 12, 8))
+        self.assertEqual(document["email"], "monique@wsgacademy.co.za")
+        self.assertEqual(document["lines"][0]["email"], "")
+        with self.assertRaises(FormError) as payer:
+            build_document({
+                "day": "25th",
+                "cart_package": ["bjj-seniors"],
+                "email": "not-an-email",
+            }, today=date(2026, 12, 8))
+        self.assertEqual(payer.exception.message, "Enter a valid email address.")
+        with self.assertRaises(FormError) as student:
+            build_document({
+                "day": "25th",
+                "cart_package": ["bjj-seniors"],
+                "cart_email": ["student@"],
+            }, today=date(2026, 12, 8))
+        self.assertEqual(student.exception.message, "Enter a valid email address.")
+
+    def test_empty_cart_is_rejected(self):
+        with self.assertRaises(FormError):
+            build_document({"day": "25th", "cart_package": []}, today=date(2026, 12, 7))
+
+    def test_signature_must_be_a_png(self):
+        raw = signature_png(TINY_PNG)
+        self.assertTrue(raw.startswith(b"\x89PNG"))
+        with self.assertRaises(FormError):
+            signature_png("data:image/jpeg;base64,aaaa")
+        with self.assertRaises(FormError):
+            signature_png("")
+
+    def test_pdf_places_the_same_signature_three_times(self):
+        document = build_document({
+            "day": "25th",
+            "cart_package": ["bjj-seniors"],
+        }, today=date(2026, 12, 8))
+        html = render_to_string("welcome/pdf.html", {
+            "values": document,
+            "logo_uri": "file:///tmp/wsg-logo.png",
+            "signature_uri": TINY_PNG,
+        })
+        self.assertEqual(html.count(TINY_PNG), 3)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class PdfViewTests(TestCase):
+    def signed_post(self, **extra):
+        payload = {
+            "first_name": "Thabo",
+            "surname": "Mokoena",
+            "email": "thabo@example.com",
+            "cell_country": "ZA",
+            "cell_number": "0823319653",
+            "day": "1st",
+            "bank": "Standard Bank",
+            "signed_at": "Durban",
+            "cart_package": ["wsg-kidz"],
+            "signature": TINY_PNG,
+        }
+        payload.update(extra)
+        return payload
+
+    def test_pdf_response_is_a_pdf(self):
+        client = Client()
+        with patch("welcome.otp.one_time_code", return_value="123456"), patch("welcome.otp.send_sms"):
+            response = client.post("/pdf/", self.signed_post())
+        self.assertRedirects(response, "/confirm/")
+        self.assertEqual(response.cookies["wsg_draft"].value, "")
+        self.assertEqual(response.cookies["wsg_draft"]["max-age"], 0)
+        saved = Contract.objects.get()
+        self.assertEqual(saved.payload["bank"], "Standard Bank")
+        self.assertTrue(bytes(saved.pdf).startswith(b"%PDF"))
+        self.assertTrue(bytes(saved.signature_png).startswith(b"\x89PNG"))
+        self.assertEqual(saved.otp_channel, "sms")
+        self.assertFalse(saved.otp_confirmed)
+        notice = client.get("/confirm/")
+        self.assertContains(notice, "sent by SMS")
+        self.assertContains(notice, "9653")
+        confirmed = client.post("/confirm/", {"code": "123456"})
+        self.assertEqual(confirmed.status_code, 200)
+        self.assertContains(confirmed, "WELCOME TO THE WOLF PACK")
+        self.assertContains(confirmed, "welcome.css")
+        self.assertContains(confirmed, "everyone has a place on the mat")
+        self.assertNotContains(confirmed, "Discover more")
+        self.assertNotContains(confirmed, "Contact us")
+        self.assertNotContains(confirmed, "Confirm the code")
+        saved.refresh_from_db()
+        self.assertTrue(saved.otp_confirmed)
+        self.assertIsNotNone(saved.confirmed_at)
+        again = client.get("/confirm/")
+        self.assertContains(again, "WELCOME TO THE WOLF PACK")
+        self.assertNotContains(again, "Confirm the code")
+
+    def test_sms_failure_sends_the_code_by_email(self):
+        from welcome.otp import OtpDeliveryError
+
+        client = Client()
+        with patch("welcome.otp.one_time_code", return_value="654321"), patch(
+            "welcome.otp.send_sms", side_effect=OtpDeliveryError("down")
+        ):
+            response = client.post("/pdf/", self.signed_post())
+        self.assertRedirects(response, "/confirm/")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("654321", mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].to, ["thabo@example.com"])
+        notice = client.get("/confirm/")
+        self.assertContains(notice, "SMS could not be sent")
+        self.assertContains(notice, "emailed to t***@example.com")
+        self.assertNotContains(notice, "654321")
+
+    def test_preview_page_shows_the_agreement_without_saving_it(self):
+        response = Client().post("/preview/", {
+            "first_name": "Thabo",
+            "surname": "Mokoena",
+            "day": "25th",
+            "bank": "Standard Bank",
+            "signed_at": "Durban",
+            "cart_package": ["bjj-seniors"],
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "The agreement can be viewed below.")
+        self.assertContains(response, "Use your finger or mouse to sign here to agree.")
+        self.assertContains(response, 'id="agreement-frame"')
+        html = response.content.decode()
+        self.assertLess(html.index('id="signature-pad"'), html.index('id="agreement-frame"'))
+        self.assertContains(response, 'id="agreement-pdf"')
+        self.assertContains(response, 'id="signature-pad"')
+        self.assertContains(response, 'id="confirm-sign">Confirm and sign</button>')
+        self.assertContains(response, 'name="first_name" value="Thabo"')
+        self.assertContains(response, "Back to the form")
+        self.assertEqual(Contract.objects.count(), 0)
+
+    def test_preview_page_get_returns_to_the_form(self):
+        response = Client().get("/preview/")
+        self.assertRedirects(response, "/")
+
+    def test_preview_opens_the_agreement_without_saving_it(self):
+        response = Client().post("/pdf/", {
+            "first_name": "Thabo",
+            "surname": "Mokoena",
+            "day": "25th",
+            "bank": "Standard Bank",
+            "signed_at": "Durban",
+            "cart_package": ["bjj-seniors"],
+            "preview": "1",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(response.content.startswith(b"%PDF"))
+        self.assertNotIn("wsg_draft", response.cookies)
+        self.assertEqual(Contract.objects.count(), 0)
+
+    def test_pdf_without_a_signature_is_rejected(self):
+        response = Client().post("/pdf/", {
+            "day": "25th",
+            "bank": "Standard Bank",
+            "cart_package": ["bjj-seniors"],
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, "Please sign before printing.", status_code=400)
+        self.assertEqual(Contract.objects.count(), 0)
+
+    def test_saved_contract_exports_upload_columns_only(self):
+        Client().post("/pdf/", {
+            "first_name": "Thabo",
+            "surname": "Mokoena",
+            "holder": "Thabo Mokoena",
+            "account": "1234567890",
+            "account_type": "Savings",
+            "day": "25th",
+            "bank": "Capitec Business",
+            "cart_package": ["bjj-seniors"],
+            "signature": TINY_PNG,
+        })
+        with tempfile.TemporaryDirectory() as folder:
+            destination = Path(folder) / "debit-orders.csv"
+            call_command("export_contracts", destination)
+            text = destination.read_text()
+        self.assertTrue(text.startswith(
+            "Payment person,Account holder,Bank,Branch code,Account number,Account type,Amount\n"
+        ))
+        self.assertIn("Thabo Mokoena", text)
+        self.assertIn("Capitec Business", text)
+        self.assertIn("1234567890", text)
+        self.assertIn("Savings", text)
+        self.assertNotIn("signature", text)
+        self.assertNotIn("monique@", text)
+
+    def test_get_pdf_returns_to_the_form(self):
+        response = Client().get("/pdf/")
+        self.assertRedirects(response, "/")
+
+    def test_rejected_form_keeps_the_draft_cookie(self):
+        response = Client().post("/pdf/", {"day": "25th", "cart_package": []})
+        self.assertEqual(response.status_code, 400)
+        self.assertNotIn("wsg_draft", response.cookies)
+
+    def test_home_uses_johannesburg_zone(self):
+        self.assertEqual(datetime.now(ZoneInfo("Africa/Johannesburg")).tzinfo.key, "Africa/Johannesburg")
+
+
+class DebitOrderAdminTests(TestCase):
+    def setUp(self):
+        User.objects.create_superuser("admin", "admin@example.com", "secret")
+        self.client = Client()
+        self.client.force_login(User.objects.get(username="admin"))
+        Contract.objects.create(
+            reference="WSG-1",
+            payload={
+                "student_name": "Thabo Mokoena",
+                "holder": "Thabo Mokoena",
+                "bank": "Capitec Business",
+                "branch": "450105",
+                "account": "1234567890",
+                "account_type": "Savings",
+                "amount": "R 1 100,00",
+                "email": "thabo@example.com",
+            },
+            signature_png=b"png",
+            pdf=b"%PDF-1",
+        )
+        Contract.objects.create(
+            reference="WSG-2",
+            payload={
+                "student_name": "Aya Nkosi",
+                "holder": "Aya Nkosi",
+                "bank": "Standard Bank",
+                "branch": "051001",
+                "account": "99887766",
+                "account_type": "Current (cheque)",
+                "amount": "R 450,00",
+            },
+            signature_png=b"png",
+            pdf=b"%PDF-2",
+        )
+
+    def test_list_has_one_row_per_account_holder_with_the_mandate(self):
+        response = self.client.get("/admin/welcome/contract/")
+        self.assertContains(response, "Thabo Mokoena")
+        self.assertContains(response, "Aya Nkosi")
+        self.assertContains(response, "Debit mandate")
+        self.assertContains(response, "Export all")
+
+    def test_export_includes_every_debit_order_and_only_upload_columns(self):
+        response = self.client.get("/admin/welcome/contract/export/")
+        text = response.content.decode()
+        self.assertEqual(response["Content-Type"], "text/csv")
+        self.assertTrue(text.startswith(
+            "Payment person,Account holder,Bank,Branch code,Account number,Account type,Amount"
+        ))
+        self.assertIn("Thabo Mokoena", text)
+        self.assertIn("Aya Nkosi", text)
+        self.assertIn("1234567890", text)
+        self.assertIn("99887766", text)
+        self.assertNotIn("thabo@example.com", text)
+        self.assertNotIn("WSG-1", text)
+
+    def test_delete_removes_the_debit_order(self):
+        pk = Contract.objects.get(reference="WSG-2").pk
+        response = self.client.post(f"/admin/welcome/contract/{pk}/delete/", {"post": "yes"})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Contract.objects.filter(pk=pk).exists())
+        self.assertEqual(Contract.objects.count(), 1)

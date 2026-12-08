@@ -1,0 +1,12 @@
+<div class="phone-field">
+  <label>{{ label }}
+    <span class="phone-inputs">
+      <select name="{{ country_name }}" aria-label="{{ label }} country" title="{% for country in phone_countries %}{% if country.iso == selected %}{{ country.name }}{% endif %}{% endfor %}">
+        {% for country in phone_countries %}
+        <option value="{{ country.iso }}" data-example="{{ country.example }}" data-name="{{ country.name }}" {% if country.iso == selected %}selected{% endif %}>{{ country.flag }} {{ country.dial }}</option>
+        {% endfor %}
+      </select>
+      <input type="tel" name="{{ number_name }}" value="{{ number }}" placeholder="{% for country in phone_countries %}{% if country.iso == selected %}{{ country.example }}{% endif %}{% endfor %}" inputmode="tel" autocomplete="tel" aria-label="{{ label }} number" required>
+    </span>
+  </label>
+</div>

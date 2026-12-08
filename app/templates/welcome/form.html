@@ -1,0 +1,138 @@
+{% load static %}
+<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self' https://api.bigdatacloud.net; form-action 'self'; base-uri 'none'">
+  <title>WSG Fast Form 1 of 3</title>
+  <link rel="stylesheet" href="{% static 'welcome/form.css' %}">
+</head>
+<body>
+<main>
+  <header class="brand">
+    <img src="{% static 'welcome/wsg-logo.png' %}" alt="WSG" width="88" height="88">
+    <div>
+      <h1>WSG Fast Form 1 of 3</h1>
+      <p class="form-intro">Fill in details to sign up and auto generate debit order and indemnity contract.</p>
+    </div>
+  </header>
+  <noscript><p>Enable JavaScript to fill the cart, debit date, and signing location.</p></noscript>
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  <form id="intake" method="post" action="{% url 'welcome:preview' %}" data-preview-url="{% url 'welcome:preview' %}" autocomplete="off" {% if error %}data-open-all{% endif %}>
+    {% csrf_token %}
+    {{ restored_cart|json_script:"restored-cart" }}
+    <div class="form-tabs" role="tablist" aria-label="Forms" hidden>
+      <button type="button" role="tab" id="tab-payment" aria-controls="step-payment" aria-selected="true">Payment Person</button>
+      <button type="button" role="tab" id="tab-cart" aria-controls="step-cart" aria-selected="false" disabled>Membership/Student Details</button>
+      <button type="button" role="tab" id="tab-debit" aria-controls="step-debit" aria-selected="false" disabled>Bank Debit Details</button>
+    </div>
+    <div class="form-step" data-step="payment" id="step-payment" role="tabpanel" aria-labelledby="tab-payment">
+    <fieldset id="payment-person">
+      <legend>Payment Person</legend>
+      <div class="grid">
+        <label>First name<input type="text" name="first_name" value="{{ posted.first_name }}" autocomplete="given-name" required></label>
+        <label>Surname<input type="text" name="surname" value="{{ posted.surname }}" autocomplete="family-name" required></label>
+        <label>Birthday<input type="date" name="birthday" value="{{ posted.birthday }}" required></label>
+        <div class="contact-row">
+          {% include "welcome/_phone.html" with label="Cellphone" country_name="cell_country" number_name="cell_number" selected=cell_country number=posted.cell_number %}
+          <label>Email<input type="email" name="email" value="{{ posted.email }}" autocomplete="email" required pattern="[^@\s]+@[^@\s]+\.[^@\s]{2,}" title="Enter a valid email address."></label>
+        </div>
+        <div class="address-find">
+          <label>Your Address<input type="text" name="address" value="{{ posted.address }}" autocomplete="street-address" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="address-suggestions"></label>
+          <div id="address-suggestions" class="address-suggestions" role="listbox" hidden></div>
+        </div>
+        <h2>Emergency contact</h2>
+        <div class="contact-row">
+          <label>Emergency contact name<input type="text" name="emergency_name" value="{{ posted.emergency_name }}" required></label>
+          {% include "welcome/_phone.html" with label="Emergency contact telephone" country_name="emergency_tel_country" number_name="emergency_tel_number" selected=emergency_tel_country number=posted.emergency_tel_number %}
+        </div>
+      </div>
+    </fieldset>
+    <button type="button" class="step-next">Next</button>
+    </div>
+    <div class="form-step" data-step="cart" id="step-cart" role="tabpanel" aria-labelledby="tab-cart" hidden>
+    <fieldset>
+      <legend>Membership/Student Details</legend>
+      <div class="cart-add">
+        <label>Package
+          <select name="package_choice">
+            {% for package in packages %}
+            <option value="{{ package.id }}" data-monthly-price="{{ package.price }}" data-label="{{ package.label }}" {% if forloop.first %}selected{% endif %}>{{ package.label }} — {{ package.price_label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="cart-qty">Qty<input type="text" name="package_qty" inputmode="numeric" value="1" autocomplete="off"></label>
+        <button type="button" id="add-package">Add</button>
+      </div>
+      <ul id="cart-lines" class="cart-lines" aria-live="polite"></ul>
+      <p><strong>Monthly debit total: <output id="cart-total"></output></strong></p>
+      <p>The R250 annual admin fee per student is separate from the monthly debit total.</p>
+    </fieldset>
+    <button type="button" class="step-next" hidden>Next</button>
+    </div>
+    <div class="form-step" data-step="debit" id="step-debit" role="tabpanel" aria-labelledby="tab-debit" hidden>
+    <fieldset>
+      <legend>Account type</legend>
+      <div class="grid">
+        <label>Account holder full name<input type="text" name="holder" value="{{ posted.holder }}"></label>
+        <label>Bank
+          <select name="bank">
+            <option value="">Choose a bank</option>
+            {% for choice in banks %}
+            <option value="{{ choice.label }}" data-branch-code="{{ choice.branch_code }}" {% if choice.selected %}selected{% endif %}>{{ choice.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Branch and code<input type="text" name="branch" value="{{ posted.branch }}"></label>
+        <label>Account number<input type="text" name="account" value="{{ posted.account }}" inputmode="numeric"></label>
+        <label>Account type
+          <select name="account_type">
+            <option value="">Choose an option</option>
+            {% for choice in account_types %}
+            <option {% if choice.selected %}selected{% endif %}>{{ choice.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Agreement date</legend>
+      <p>The first deduction date is the 25th of the month this form is completed, unless you choose a different monthly debit day.</p>
+      <div class="grid">
+        <label>Monthly debit day
+          <select name="day" required>
+            {% for choice in debit_days %}
+            <option value="{{ choice.value }}" {% if choice.selected %}selected{% endif %}>{{ choice.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>First deduction date<input type="date" name="start_date" value="{{ posted.start_date }}" readonly></label>
+        <label>December debit date
+          <select name="december">
+            {% for choice in december_dates %}
+            <option value="{{ choice.label }}" {% if choice.selected %}selected{% endif %}>{{ choice.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Agreement reference number<input type="text" name="reference" value="{{ posted.reference }}" readonly></label>
+        <label>Agreement date<input type="date" name="contract_date" value="{{ posted.contract_date }}" readonly></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Signing location</legend>
+      <div class="grid">
+        <label>Signing location<input type="text" name="signed_at" value="{{ posted.signed_at }}"></label>
+        <label>Parent or legal guardian full name (if signing for the student)<input type="text" name="acceptance_name" value="{{ posted.acceptance_name }}"></label>
+      </div>
+    </fieldset>
+    <div class="step-actions">
+      <button type="button" id="preview-agreement">Preview agreement</button>
+    </div>
+    </div>
+  </form>
+  <footer>© WSG ACADEMY - 2026</footer>
+</main>
+<script src="{% static 'welcome/form.js' %}"></script>
+</body>
+</html>

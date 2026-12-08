@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="utf-8">
+  <title>WSG Forms</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 12mm 12mm 14mm;
+      @bottom-left { content: "© WSG ACADEMY - 2026"; font-size: 8pt; font-family: "Liberation Sans", sans-serif; }
+      @bottom-right { content: counter(page); font-size: 8pt; font-family: "Liberation Sans", sans-serif; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #111; font: 9pt/1.28 "Liberation Sans", sans-serif; }
+    h2, h3, .section { line-height: 1.2; break-after: avoid; color: #1a3a6e; }
+    .doc-brand { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+    .doc-brand img { width: 48px; height: 48px; border-radius: 50%; }
+    .doc-title { margin: 0; color: #1a3a6e; font-weight: 700; font-size: 15pt; }
+    .doc-kicker { margin: 0; color: #1a3a6e; font-weight: 700; font-size: 10pt; }
+    .page-rule { padding-bottom: 6px; border-bottom: 2.5px solid #1a3a6e; }
+    h2 { margin: 8px 0 6px; font-size: 13pt; text-align: center; }
+    h3, .section { margin: 8px 0 3px; font-size: 10.5pt; font-weight: 700; }
+    p { margin: 0 0 4px; }
+    table.classes { width: 100%; border-collapse: collapse; margin: 6px 0 8px; }
+    table.classes th { background: #1a3a6e; color: white; text-align: left; padding: 3px 5px; border: 1px solid #1a3a6e; }
+    table.classes td { text-align: left; padding: 3px 5px; border: 1px solid #222; vertical-align: top; }
+    table.classes td.fee { white-space: nowrap; }
+    .keep { margin: 8px 0 0; font-weight: 700; }
+    .signing-document, .liability-release { break-before: page; }
+    .choice { font-weight: 700; }
+    .u { border-bottom: 1px solid #222; padding: 0 3px 1px; }
+    .u-long { display: inline-block; min-width: 78%; border-bottom: 1px solid #222; }
+    .u-mid { display: inline-block; min-width: 9em; border-bottom: 1px solid #222; }
+    table.student-row { width: 100%; border-collapse: collapse; margin: 8px 0 4px; }
+    table.student-row td { border: 0; padding: 0 8px 0 0; vertical-align: bottom; }
+    .pkg { margin-top: 1px; font-size: 8.5pt; }
+    .sign-row { margin: 8px 0 2px; break-inside: avoid; }
+    .sig-line, .sig-large, .sig-block { border-bottom: 1px solid #222; vertical-align: bottom; line-height: 0; }
+    .sig-line, .sig-large { display: inline-block; }
+    .sig-line { width: 140pt; }
+    .sig-large { width: 200pt; }
+    .sig-block { display: inline-block; width: 240pt; margin: 4px 0 2px; }
+    .sig-line img { width: 104pt; height: 26pt; }
+    .sig-large img { width: 150pt; height: 36pt; }
+    .sig-block img { width: 159pt; height: 40pt; }
+  </style>
+</head>
+<body>
+<main>
+  <header class="doc-brand page-rule">
+    <img src="{{ logo_uri }}" alt="">
+    <div>
+      <p class="doc-title">WSG Mixed Martial Arts Academy</p>
+      <p class="doc-kicker">INFORMATION</p>
+    </div>
+  </header>
+  <h2>CLASS &amp; PAYMENT DETAILS</h2>
+  <p><strong>PLEASE READ CAREFULLY</strong></p>
+  {% include "welcome/_reference.html" %}
+  <p class="keep">Keep this page for your own information and reference</p>
+
+  <div class="signing-document">
+    <div class="doc-brand">
+      <img src="{{ logo_uri }}" alt="">
+      <p class="doc-title">WSG Mixed Martial Arts Academy</p>
+    </div>
+    <h2>STUDENT DETAILS</h2>
+    <p>Please complete the following 2 forms</p>
+    <p>Please select (tick) your payment preference:</p>
+    <p class="choice">☑ Monthly Debit Order (Complete form below)</p>
+    <p>3-Monthly EFT Payments</p>
+    {% for line in values.lines %}
+    <table class="student-row">
+      <tr>
+        <td>Full Name: <span class="u">{{ line.name }}</span><div class="pkg">{{ line.label }}</div></td>
+        <td>Signature: <span class="sig-line">{% if signature_uri %}<img src="{{ signature_uri }}" alt="">{% endif %}</span></td>
+        <td>Join Date: <span class="u">{{ values.join_date }}</span></td>
+      </tr>
+    </table>
+    {% endfor %}
+    <h2>Written Authority and Mandate for Debit Payment Instruction</h2>
+    <p>Authority given by (name and surname of Accountholder): <span class="u">{{ values.holder }}</span></p>
+    <p>Address: <span class="u-long">{{ values.address }}</span></p>
+    <p>Bank: <span class="u">{{ values.bank }}</span> Branch &amp; Code: <span class="u-mid">{{ values.branch }}</span> Account Nr: <span class="u-mid">{{ values.account }}</span></p>
+    <p>Type of Account: {% if values.account_type == "Current (cheque)" %}<strong>Current (cheque)</strong>{% else %}Current (cheque){% endif %} / {% if values.account_type == "Savings" %}<strong>Savings</strong>{% else %}Savings{% endif %} / {% if values.account_type == "Transmission" %}<strong>Transmission</strong>{% else %}Transmission{% endif %} (delete that which is not applicable)</p>
+    <p>Amount: <span class="u">{{ values.amount }}</span> Deduction Date: <span class="u">{{ values.deduction_date }}</span> <strong>monthly</strong>, bi-monthly, three monthly, six monthly, annually, weekly, bi-weekly (delete that which is not applicable)</p>
+    <p>Abbreviated Name as registered with the bank: <strong>WSG</strong>. Agreement Reference Number: <span class="u">{{ values.reference }}</span></p>
+    <p>This signed Authority and Mandate refers to our contract dated <span class="u">{{ values.contract_date }}</span> (“the Agreement”)</p>
+    <p>I/We hereby authorize WSG MARTIAL ARTS ACADEMY to issue and deliver payment instructions to your Banker for collection against my/our above-mentioned account at my/our above-mentioned Bank (or any other bank or branch to which I/we may transfer my/our account) on condition that the sum of such payment instructions will never exceed my/our obligations as agreed to in the Agreement. Deductions should commence on <span class="filled">{{ values.start_date }}</span> (date) and continue until this Authority and Mandate is terminated by me/us by giving you notice in writing of not less than 20 ordinary working days, and sent by prepaid registered post or delivered to your address as indicated above.</p>
+    <p>The individual payment instructions so authorised must be issued and delivered monthly, on the <span class="filled">{{ values.day }}</span> day of the month. In the event that the payment day falls on a Sunday, or recognized South African public holiday, the payment day will automatically be the very next ordinary business day. Payment Instructions due in December may be debited against my account on <span class="filled">{{ values.december }}</span> (date). Furthermore, if there are insufficient funds in my account to meet the obligation, you are entitled to track my account and represent the instruction for payment as soon as sufficient funds are available in my account.</p>
+    <p>I/We understand that the withdrawals hereby authorised will be processed through a computerized system provided by the South African Banks. I also understand that the WSG, together with my reference number will be printed on my bank statement, which will enable me to identify the Agreement and deduction.</p>
+    <p>Mandate: I/We acknowledge that all payment instructions issued by you shall be treated by my/our abovementioned Bank as if the instructions have been issued by me/us personally.</p>
+    <p>Cancellation: I/We agree that although this Authority and Mandate may be cancelled by me/us, such cancellation will not cancel the Agreement. I/We shall not be entitled to any refund of amounts which you have withdrawn while this Authority was in force, if such amounts were legally owing to you.</p>
+    <p>Assignment: I/We acknowledge that this Authority may be ceded or assigned to a third party if the Agreement is also ceded or assigned to that third party, but in the absence of such assignment of the Agreement, this Authority and Mandate cannot be assigned to any third party.</p>
+    <p class="sign-row">Signed at <span class="u">{{ values.signed_at }}</span> on this <span class="u">{{ values.signing_day }}</span> day of <span class="u">{{ values.signing_month }}</span> {{ values.signing_year }}.</p>
+    <div class="sign-row"><span class="sig-block">{% if signature_uri %}<img src="{{ signature_uri }}" alt="">{% endif %}</span></div>
+    <p>(Signature as used for operating on the account)</p>
+  </div>
+
+  <div class="liability-release">
+    <div class="doc-brand">
+      <img src="{{ logo_uri }}" alt="">
+      <p class="doc-title">WSG Mixed Martial Arts Academy</p>
+    </div>
+    <h2>ENROLMENT &amp; LIABILITY RELEASE FORM AND T’s &amp; C’s</h2>
+    <p><strong>COMPLETE AND HAND ALL FORMS BACK BY SECOND LESSON</strong></p>
+    <p><strong>PLEASE READ CAREFULLY AND SIGN ACCEPTANCE</strong></p>
+    <p>As the environment that you will be training in will require physical contact with other individuals, there is an unlikely but possible risk of accident or injury.</p>
+    <p>Classes are taught in a highly controlled and non-aggressive environment by experienced Coaches, ensuring that the risk of injury is slim, but this cannot be guaranteed.</p>
+    <p>All students training at WSG MMA Academy are required to sign their acceptance of the risks, as a standard procedure.</p>
+    <p>Please complete the Liability Release below and ensure that it is handed back to one of your Coaches before you commence training.</p>
+    <p>Should you be under the age of 18, please ensure that this form is signed by your legal guardian.</p>
+    <h3>STUDENT’S INFORMATION (Please print clearly and complete IN FULL)</h3>
+    {% for line in values.lines %}
+    <p>Package: <span class="u">{{ line.label }}</span></p>
+    <p>Name: <span class="u">{{ line.name }}</span> Birthday: <span class="u">{{ line.birthday }}</span></p>
+    <p>Cell: <span class="u">{{ line.cell }}</span> Email: <span class="u">{{ line.email }}</span></p>
+    {% endfor %}
+    <p>In Case of Emergency Contact Name: <span class="u">{{ values.emergency_name }}</span> Tel: <span class="u">{{ values.emergency_tel }}</span></p>
+    <h3>Medical Release:</h3>
+    <p>The Student/Legal Guardian hereby confirms that they know of no medical condition that would prevent them from partaking in classes offered by WSG Mixed Martial Arts Academy.</p>
+    <p>In the event of an emergency, the Student/Legal Guardian hereby authorises transportation and licensed personnel to perform any accepted medical procedures deemed necessary or advisable and agrees to bare the expense of any such transportation or procedure.</p>
+    <h3>Release of Liability:</h3>
+    <p>Martial Arts instruction and related classes offered by WSG Mixed Martial Arts Academy and its owners and employees may involve sparring and physical contact with other individuals, which may, in an unlikely event, result in risk and/or injury to the participant. By signing below, I am acknowledging my intent to release, waive and discharge WSG Mixed Martial Arts Academy and all owners, staff and coaches from any claim or liability to myself, or my child/children, hereafter occurring at or around the Academy, from any cause whatsoever.</p>
+    <h3>Terms and Conditions:</h3>
+    <p>I further agree that I have read, understood and accept all terms and conditions included herein.</p>
+    <p>I agree to make payment to WSG Academy and its relevant Coaches by either Debit Order or EFT Bank Transfer as per my selection on page 3.</p>
+    <p>In addition, I confirm my understanding that I am responsible for each months full payment in advance, whether I attend all classes or not and I hereby agree to give WSG Martial Arts Academy notice of my intent to discontinue Martial Arts tuition by contacting the relevant Coach.</p>
+    <p>NOTE: Students under the age of 18 to have liability release signed by parent or legal guardian.</p>
+    <p>I <span class="u">{{ values.acceptance_name }}</span> hereby confirm my acceptance and understanding of the above and that I am legally and duly authorised to sign my acceptance.</p>
+    <p class="sign-row">Signed: <span class="sig-large">{% if signature_uri %}<img src="{{ signature_uri }}" alt="">{% endif %}</span> on this day <span class="u">{{ values.signing_day }}</span>/<span class="u">{{ values.signing_month_number }}</span>/<span class="u">{{ values.signing_year }}</span></p>
+    <p>(SIGNATURE)</p>
+    <p>At: <span class="u">{{ values.district }}</span></p>
+    <p>(MUNICIPAL DISTRICT)</p>
+  </div>
+</main>
+</body>
+</html>
