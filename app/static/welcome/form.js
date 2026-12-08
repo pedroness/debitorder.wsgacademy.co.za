@@ -354,11 +354,17 @@ function updateFirstDebitDate() {
     return;
   }
   const { year, month } = johannesburgDateParts();
-  firstDebitDate.value = [
-    String(year).padStart(4, '0'),
-    String(month).padStart(2, '0'),
-    String(Number(match[1])).padStart(2, '0')
-  ].join('-');
+  const next = isoDate(year, month, Number(match[1]));
+  firstDebitDate.value = next;
+  if (firstDebitDate.dataset.fixedDate && firstDebitDate.dataset.fixedDate !== next) {
+    firstDebitDate.dataset.fixedDate = next;
+    if (firstDebitDate.rollDate) {
+      firstDebitDate.rollDate.destroy();
+      firstDebitDate.rollDate = null;
+      delete firstDebitDate.dataset.dateParts;
+      enhanceDateInput(firstDebitDate);
+    }
+  }
 }
 
 debitDay.addEventListener('change', updateFirstDebitDate);
@@ -484,8 +490,10 @@ function isoDate(year, month, day) {
 }
 
 function enhanceDateInput(input) {
-  if (!input.isConnected || input.readOnly || input.dataset.dateParts) return;
+  if (!input.isConnected || input.dataset.dateParts) return;
   if (typeof RollDate !== 'function') return;
+  if (!input.dataset.lockedDate) input.dataset.lockedDate = input.readOnly ? '1' : '0';
+  const locked = input.dataset.lockedDate === '1';
   input.dataset.dateParts = '1';
   dateFieldCount += 1;
   if (!input.id) input.id = 'date-field-' + dateFieldCount;
@@ -499,10 +507,28 @@ function enhanceDateInput(input) {
   if (input.name === 'birthday') input.autocomplete = 'bday';
 
   const today = johannesburgDateParts();
+  const todayIso = isoDate(today.year, today.month, today.day);
   const fallback = isoDate(today.year - 18, today.month, today.day);
   let earliest = isoDate(today.year - 100, today.month, today.day);
-  const latest = isoDate(today.year, today.month, today.day);
-  if (current && current < earliest) earliest = current;
+  let latest = todayIso;
+  let start = current || fallback;
+  if (locked) {
+    const fixed = current || todayIso;
+    input.dataset.fixedDate = fixed;
+    earliest = fixed;
+    latest = fixed;
+    start = fixed;
+    if (!input.dataset.fixedListener) {
+      input.dataset.fixedListener = '1';
+      const restoreFixedDate = () => {
+        if (input.value !== input.dataset.fixedDate) input.value = input.dataset.fixedDate;
+      };
+      input.addEventListener('input', restoreFixedDate);
+      input.addEventListener('change', restoreFixedDate);
+    }
+  } else if (current && current < earliest) {
+    earliest = current;
+  }
 
   let applying = true;
   const picker = new RollDate('#' + CSS.escape(input.id), {
@@ -511,20 +537,30 @@ function enhanceDateInput(input) {
     locale: 'en-ZA',
     minDate: earliest,
     maxDate: latest,
-    startDate: current || fallback,
+    startDate: start,
     hapticFeedback: false,
     closeOnSelect: true,
     selectDate(date) {
       if (applying || !(date instanceof Date) || Number.isNaN(date.getTime())) return;
-      const iso = isoDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
+      const picked = isoDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
+      const iso = locked ? input.dataset.fixedDate : picked;
       if (input.value !== iso) input.value = iso;
+      if (locked) {
+        if (picked !== iso) {
+          queueMicrotask(() => {
+            input.value = iso;
+            if (input.rollDate) input.rollDate.setValue(iso);
+          });
+        }
+        return;
+      }
       input.setCustomValidity('');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }
   });
   input.rollDate = picker;
   if (current) picker.setValue(current);
-  else picker.goToDate(fallback);
+  else if (!locked) picker.goToDate(fallback);
   applying = false;
 }
 
