@@ -10,8 +10,21 @@ const signatureCanvas = document.querySelector('#signature-pad');
 const signatureInput = form.elements.namedItem('signature');
 const signatureClear = document.querySelector('#signature-clear');
 const signatureError = document.querySelector('#signature-error');
+const placeSigned = document.querySelector('#place-signed');
+const placeSignedInput = document.querySelector('#place-signed-input');
+const signedAtInput = form.elements.namedItem('signed_at');
 let signing = false;
 let signatureDirty = false;
+
+if (signedAtInput) placeSignedInput.value = signedAtInput.value;
+
+function showPlaceSigned() {
+  placeSigned.hidden = !signatureDirty;
+}
+
+placeSignedInput.addEventListener('input', () => {
+  if (signedAtInput) signedAtInput.value = placeSignedInput.value;
+});
 
 function fitSignature() {
   const ratio = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
@@ -66,6 +79,7 @@ function finishSignature(event) {
   if (!signatureDirty) return;
   signatureInput.value = signatureCanvas.toDataURL('image/png');
   signatureError.hidden = true;
+  showPlaceSigned();
 }
 
 signatureCanvas.addEventListener('pointerup', finishSignature);
@@ -74,6 +88,7 @@ signatureClear.addEventListener('click', () => {
   signing = false;
   signatureDirty = false;
   signatureInput.value = '';
+  showPlaceSigned();
   const ctx = signatureCanvas.getContext('2d');
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);

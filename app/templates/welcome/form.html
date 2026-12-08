@@ -7,6 +7,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self' https://api.bigdatacloud.net; form-action 'self'; base-uri 'none'">
   <title>WSG Fast Form 1 of 3</title>
   <link rel="stylesheet" href="{% static 'welcome/form.css' %}">
+  <link rel="stylesheet" href="{% static 'welcome/rolldate/rolldate.min.css' %}">
 </head>
 <body>
 <main>
@@ -121,9 +122,8 @@
       </div>
     </fieldset>
     <fieldset>
-      <legend>Signing location</legend>
       <div class="grid">
-        <label>Signing location<input type="text" name="signed_at" value="{{ posted.signed_at }}"></label>
+        <input type="hidden" name="signed_at" value="{{ posted.signed_at }}">
         <label>Parent or legal guardian full name (if signing for the student)<input type="text" name="acceptance_name" value="{{ posted.acceptance_name }}"></label>
       </div>
     </fieldset>
@@ -134,6 +134,7 @@
   </form>
   <footer>© WSG ACADEMY - 2026</footer>
 </main>
+<script src="{% static 'welcome/rolldate/rolldate.min.js' %}"></script>
 <script src="{% static 'welcome/form.js' %}"></script>
 </body>
 </html>
