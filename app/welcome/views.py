@@ -75,10 +75,14 @@ def preview(request):
         context = form_context(request.POST, exc.message)
         return render(request, "welcome/form.html", context, status=400)
     pdf_bytes = agreement_pdf(document)
-    return render(request, "welcome/preview.html", {
+    response = render(request, "welcome/preview.html", {
         "pdf_b64": base64.b64encode(pdf_bytes).decode("ascii"),
         "fields": posted_fields(request.POST),
     })
+    # Chrome's PDF viewer is blocked by DENY and same-origin opener policy.
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Cross-Origin-Opener-Policy"] = "unsafe-none"
+    return response
 
 
 @require_http_methods(["GET", "POST"])

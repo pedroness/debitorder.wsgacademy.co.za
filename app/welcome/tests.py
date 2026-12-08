@@ -342,6 +342,9 @@ class PdfViewTests(TestCase):
             "cart_package": ["bjj-seniors"],
         })
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["X-Frame-Options"], "SAMEORIGIN")
+        self.assertEqual(response.headers["Cross-Origin-Opener-Policy"], "unsafe-none")
+        self.assertContains(response, "object-src blob:")
         self.assertContains(response, "The agreement can be viewed below.")
         self.assertContains(response, "Use your finger or mouse to sign here to agree.")
         self.assertContains(response, 'id="review-agreement">Review agreement</button>')
