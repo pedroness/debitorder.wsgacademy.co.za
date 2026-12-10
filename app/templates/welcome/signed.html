@@ -1,0 +1,29 @@
+{% load static %}
+<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'">
+  <title>Signed agreement</title>
+  <link rel="stylesheet" href="{% static 'welcome/form.css' %}">
+</head>
+<body>
+<main>
+  <header class="brand">
+    <img src="{% static 'welcome/wsg-logo.png' %}" alt="WSG" width="88" height="88">
+    <div>
+      <h1>Signed agreement</h1>
+      {% if emailed_to %}
+      <p class="form-intro">A copy has been emailed to {{ emailed_to }}. Your signed agreement is downloading.</p>
+      {% else %}
+      <p class="form-intro">Your signed agreement is downloading.</p>
+      {% endif %}
+    </div>
+  </header>
+  <p class="signed-note"><a id="signed-download" href="{% url 'welcome:confirm' %}?download=1">Download {{ download_name }}</a></p>
+  <footer>© WSG ACADEMY - 2026</footer>
+</main>
+<script src="{% static 'welcome/signed.js' %}"></script>
+</body>
+</html>

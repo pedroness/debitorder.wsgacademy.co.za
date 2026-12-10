@@ -264,6 +264,12 @@ class DocumentTests(TestCase):
             "signature_uri": TINY_PNG,
         })
         self.assertEqual(html.count(TINY_PNG), 3)
+        self.assertIn("Authority given to Q LINK Transact (Pty) Ltd by (Accountholder)", html)
+        self.assertIn("on or after the 3rd of each month", html)
+        self.assertIn("in respect of service fees", html)
+        self.assertIn("Name of Signatory", html)
+        self.assertNotIn("20 ordinary working days", html)
+        self.assertNotIn("insufficient funds", html)
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
@@ -302,18 +308,32 @@ class PdfViewTests(TestCase):
         self.assertContains(notice, "9653")
         confirmed = client.post("/confirm/", {"code": "123456"})
         self.assertEqual(confirmed.status_code, 200)
-        self.assertContains(confirmed, "WELCOME TO THE WOLF PACK")
-        self.assertContains(confirmed, "welcome.css")
-        self.assertContains(confirmed, "everyone has a place on the mat")
-        self.assertNotContains(confirmed, "Discover more")
-        self.assertNotContains(confirmed, "Contact us")
+        self.assertContains(confirmed, "A copy has been emailed to thabo@example.com")
+        self.assertContains(confirmed, "signed agreement is downloading")
+        self.assertContains(confirmed, "?download=1")
+        self.assertNotContains(confirmed, "WELCOME TO THE WOLF PACK")
         self.assertNotContains(confirmed, "Confirm the code")
         saved.refresh_from_db()
         self.assertTrue(saved.otp_confirmed)
         self.assertIsNotNone(saved.confirmed_at)
+        self.assertEqual(len(mail.outbox), 1)
+        sent = mail.outbox[0]
+        self.assertEqual(sent.to, ["thabo@example.com"])
+        self.assertEqual(sent.subject, "Your signed WSG Academy agreement")
+        self.assertEqual(len(sent.attachments), 1)
+        filename, content, mime = sent.attachments[0]
+        self.assertEqual(filename, f"{saved.reference}.pdf")
+        self.assertTrue(content.startswith(b"%PDF"))
+        self.assertEqual(mime, "application/pdf")
+        download = client.get("/confirm/?download=1")
+        self.assertEqual(download["Content-Type"], "application/pdf")
+        self.assertIn("attachment", download["Content-Disposition"])
+        self.assertIn(f"{saved.reference}.pdf", download["Content-Disposition"])
+        self.assertTrue(download.content.startswith(b"%PDF"))
         again = client.get("/confirm/")
-        self.assertContains(again, "WELCOME TO THE WOLF PACK")
+        self.assertContains(again, "emailed to thabo@example.com")
         self.assertNotContains(again, "Confirm the code")
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_sms_failure_sends_the_code_by_email(self):
         from welcome.otp import OtpDeliveryError

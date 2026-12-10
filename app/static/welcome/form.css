@@ -9,6 +9,8 @@ h1, h2, h3 { line-height: 1.2; }
 form, .form-error, noscript, footer { margin-left: 28px; margin-right: 28px; }
 form { margin-top: 22px; }
 footer { margin-top: 4px; margin-bottom: 16px; color: #5c6b7a; font-size: 0.92rem; }
+.signed-note { margin: 28px; }
+.signed-note a { font-weight: 700; color: #193d61; }
 h2 { margin: 0 0 18px; }
 summary { cursor: pointer; font-weight: 700; font-size: 1.2rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 14px; margin: 16px 0; }

@@ -1,4 +1,5 @@
 import base64
+import logging
 from pathlib import Path
 
 from django.conf import settings
@@ -10,7 +11,9 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .addresses import AddressLookupError, reverse_address, search_addresses
 from .documents import FormError, build_document, form_context, signature_png
 from .models import Contract
-from .otp import check_code, confirmation_notice, issue_code
+from .otp import check_code, confirmation_notice, issue_code, send_signed_copy
+
+logger = logging.getLogger(__name__)
 
 
 def home(request):
@@ -127,8 +130,20 @@ def signed_contract(request):
     return Contract.objects.filter(pk=contract_id).first()
 
 
-def welcome(request):
-    return render(request, "welcome/welcome.html")
+def signed_pdf(contract):
+    filename = f"{contract.reference or 'wsg-forms'}.pdf"
+    response = HttpResponse(bytes(contract.pdf), content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+def signed_page(request, contract):
+    if request.GET.get("download") == "1":
+        return signed_pdf(contract)
+    return render(request, "welcome/signed.html", {
+        "emailed_to": request.session.get("signed_copy_email") or "",
+        "download_name": f"{contract.reference or 'wsg-forms'}.pdf",
+    })
 
 
 @require_http_methods(["GET", "POST"])
@@ -137,14 +152,24 @@ def confirm(request):
     if contract is None:
         return redirect("welcome:home")
     if contract.otp_confirmed:
-        return welcome(request)
+        return signed_page(request, contract)
     error = ""
     if request.method == "POST" and request.POST.get("resend") == "1":
         issue_code(contract)
     elif request.method == "POST":
         error = check_code(contract, request.POST.get("code", ""))
         if not error:
-            return welcome(request)
+            emailed_to = ""
+            try:
+                if send_signed_copy(contract):
+                    emailed_to = (contract.payload.get("email") or "").strip()
+            except Exception:
+                logger.exception(
+                    "Could not email the signed agreement for %s",
+                    contract.reference,
+                )
+            request.session["signed_copy_email"] = emailed_to
+            return signed_page(request, contract)
     return render(request, "welcome/confirm.html", {
         "contract": contract,
         "notice": confirmation_notice(contract),

@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import re
 import secrets
 import urllib.error
@@ -9,8 +10,10 @@ import urllib.request
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import EmailMessage, send_mail
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 OTP_MINUTES = 10
 OTP_ATTEMPTS = 5
@@ -129,6 +132,29 @@ def issue_code(contract):
     contract.otp_channel = channel
     contract.save(update_fields=["otp_hash", "otp_expires", "otp_attempts", "otp_channel"])
     return channel
+
+
+def send_signed_copy(contract):
+    payload = contract.payload if isinstance(contract.payload, dict) else {}
+    address = (payload.get("email") or "").strip()
+    if not address:
+        return False
+    name = (payload.get("acceptance_name") or payload.get("student_name") or "").strip()
+    greeting = f"Dear {name}," if name else "Hello,"
+    reference = contract.reference or "wsg-forms"
+    message = EmailMessage(
+        "Your signed WSG Academy agreement",
+        (
+            f"{greeting}\n\n"
+            "Thank you for completing your WSG Academy forms. "
+            f"A copy of the signed agreement ({reference}) is attached.\n"
+        ),
+        settings.DEFAULT_FROM_EMAIL,
+        [address],
+    )
+    message.attach(f"{reference}.pdf", bytes(contract.pdf), "application/pdf")
+    message.send(fail_silently=False)
+    return True
 
 
 def confirmation_notice(contract):
