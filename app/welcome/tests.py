@@ -267,10 +267,9 @@ class DocumentTests(TestCase):
         self.assertIn("on or after the 3rd of each month", html)
         self.assertIn("in respect of service fees", html)
         self.assertIn("Name of Signatory", html)
-        self.assertIn("abbreviated name ________", html)
+        self.assertNotIn("abbreviated name", html)
         self.assertNotIn("Payment Instructions due in December", html)
         self.assertNotIn("24 December", html)
-        self.assertNotIn("abbreviated name <strong>WSG</strong>", html)
         self.assertNotIn("20 ordinary working days", html)
         self.assertNotIn("insufficient funds", html)
 
