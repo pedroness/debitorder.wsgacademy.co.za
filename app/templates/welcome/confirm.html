@@ -14,11 +14,7 @@
     <img src="{% static 'welcome/wsg-logo.png' %}" alt="WSG" width="88" height="88">
     <div>
       <h1>Confirm the code</h1>
-      {% if contract.otp_channel == "sms" and cell %}
-      <p class="form-intro">A confirmation code was sent by SMS to <a href="{% url 'welcome:confirm' %}?change=1">{{ cell }}</a>. Enter the code from that message.</p>
-      {% else %}
-      <p class="form-intro">{{ notice }}{% if cell %} <a href="{% url 'welcome:confirm' %}?change=1">{{ cell }}</a>{% endif %}</p>
-      {% endif %}
+      <p class="form-intro">{{ notice }}</p>
     </div>
   </header>
   {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
@@ -37,7 +33,8 @@
   {% if contract.otp_channel %}
   <form method="post" action="{% url 'welcome:confirm' %}">
     {% csrf_token %}
-    <label>Confirmation code
+    <label class="code-label">Confirmation code
+      {% if cell %}<a class="update-number" href="{% url 'welcome:confirm' %}?change=1">Update Number: {{ cell }}</a>{% endif %}
       <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
     </label>
     <div class="step-actions">

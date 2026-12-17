@@ -5,7 +5,9 @@ main { max-width: 880px; margin: 28px auto 48px; padding: 0 0 12px; background: 
 .brand img { width: 84px; height: 84px; flex: 0 0 auto; border-radius: 50%; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9); }
 .brand h1 { margin: 0 0 6px; color: white; font-size: clamp(1.7rem, 4vw, 2.3rem); }
 .form-intro { margin: 0; color: #d7e5f2; }
-.form-intro a { color: white; font-weight: 700; }
+.code-label { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; }
+.code-label input { flex: 1 0 100%; }
+.update-number { font-weight: 700; color: #1b74c7; text-decoration: underline; }
 h1, h2, h3 { line-height: 1.2; }
 form, .form-error, noscript, footer { margin-left: 28px; margin-right: 28px; }
 form { margin-top: 22px; }
