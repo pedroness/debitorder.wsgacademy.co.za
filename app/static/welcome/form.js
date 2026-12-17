@@ -161,7 +161,6 @@ function updateCart() {
   packageChoice.setCustomValidity('');
   let total = 0;
   let valid = true;
-  releaseDatePickers(cartLines);
   cartLines.replaceChildren();
 
   if (cart.length === 0) {
@@ -233,7 +232,7 @@ function updateCart() {
     });
     item.append(editor);
     cartLines.append(item);
-    item.querySelectorAll('input[type="date"]').forEach(enhanceDateInput);
+    item.querySelectorAll('input[type="date"]').forEach(prepareDateInput);
 
     function studentField(caption, type, value, write) {
       const field = document.createElement('label');
@@ -330,11 +329,7 @@ packageQty.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('pageshow', updateCart);
-let dateFieldCount = 0;
 updateCart();
-
-const debitDay = intake.elements.namedItem('day');
-const firstDebitDate = intake.elements.namedItem('start_date');
 
 function johannesburgDateParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-ZA', {
@@ -346,38 +341,6 @@ function johannesburgDateParts(date = new Date()) {
   const value = type => Number(parts.find(part => part.type === type).value);
   return { year: value('year'), month: value('month'), day: value('day') };
 }
-
-function updateFirstDebitDate() {
-  const match = /^(\d+)/.exec(debitDay.value);
-  if (!match) {
-    firstDebitDate.value = '';
-    return;
-  }
-  const selectedDay = Number(match[1]);
-  let { year, month } = johannesburgDateParts();
-  if (year < 2027) {
-    year = 2027;
-    month = 1;
-  }
-  if (selectedDay === 1) {
-    month += 1;
-    if (month === 13) {
-      month = 1;
-      year += 1;
-    }
-  }
-  const next = isoDate(year, month, selectedDay);
-  firstDebitDate.dataset.fixedDate = next;
-  firstDebitDate.value = next;
-  if (firstDebitDate.rollDate) {
-    firstDebitDate.rollDate.destroy();
-    firstDebitDate.rollDate = null;
-    delete firstDebitDate.dataset.dateParts;
-    enhanceDateInput(firstDebitDate);
-  }
-}
-
-debitDay.addEventListener('change', updateFirstDebitDate);
 
 const bank = intake.elements.namedItem('bank');
 const branch = intake.elements.namedItem('branch');
@@ -488,93 +451,116 @@ signedAt.addEventListener('focus', () => requestSigningLocation(false));
   input.addEventListener('change', restore);
 });
 
-function releaseDatePickers(root) {
-  root.querySelectorAll('input[data-date-parts]').forEach(input => {
-    if (input.rollDate) input.rollDate.destroy();
-  });
-}
-
 function isoDate(year, month, day) {
   return String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
 }
 
-function enhanceDateInput(input) {
-  if (!input.isConnected || input.dataset.dateParts) return;
-  if (typeof RollDate !== 'function') return;
-  if (!input.dataset.lockedDate) input.dataset.lockedDate = input.readOnly ? '1' : '0';
-  const locked = input.dataset.lockedDate === '1';
-  input.dataset.dateParts = '1';
-  dateFieldCount += 1;
-  if (!input.id) input.id = 'date-field-' + dateFieldCount;
-  const current = input.value;
-  input.type = 'text';
-  input.value = current;
-  input.readOnly = true;
-  input.inputMode = 'none';
-  input.classList.add('date-picker-input');
-  input.setAttribute('aria-haspopup', 'dialog');
-  if (input.name === 'birthday') input.autocomplete = 'bday';
-
-  const today = johannesburgDateParts();
-  const todayIso = isoDate(today.year, today.month, today.day);
-  const fallback = isoDate(today.year - 18, today.month, today.day);
-  let earliest = isoDate(today.year - 100, today.month, today.day);
-  let latest = todayIso;
-  let start = current || fallback;
-  if (locked) {
-    const fixed = current || todayIso;
-    input.dataset.fixedDate = fixed;
-    earliest = fixed;
-    latest = fixed;
-    start = fixed;
-    if (!input.dataset.fixedListener) {
-      input.dataset.fixedListener = '1';
-      const restoreFixedDate = () => {
-        if (input.value !== input.dataset.fixedDate) input.value = input.dataset.fixedDate;
-      };
-      input.addEventListener('input', restoreFixedDate);
-      input.addEventListener('change', restoreFixedDate);
-    }
-  } else if (current && current < earliest) {
-    earliest = current;
+function parseTypedDate(text) {
+  const value = text.trim();
+  let match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  let year;
+  let month;
+  let day;
+  if (match) {
+    year = Number(match[1]);
+    month = Number(match[2]);
+    day = Number(match[3]);
+  } else {
+    match = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(value);
+    if (!match) return '';
+    day = Number(match[1]);
+    month = Number(match[2]);
+    year = Number(match[3]);
   }
-
-  let applying = true;
-  const picker = new RollDate('#' + CSS.escape(input.id), {
-    theme: 'light',
-    dateFormat: 'YYYY-MM-DD',
-    locale: 'en-ZA',
-    minDate: earliest,
-    maxDate: latest,
-    startDate: start,
-    hapticFeedback: false,
-    closeOnSelect: true,
-    selectDate(date) {
-      if (applying || !(date instanceof Date) || Number.isNaN(date.getTime())) return;
-      const picked = isoDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
-      const iso = locked ? input.dataset.fixedDate : picked;
-      if (input.value !== iso) input.value = iso;
-      if (locked) {
-        if (picked !== iso) {
-          queueMicrotask(() => {
-            input.value = iso;
-            if (input.rollDate) input.rollDate.setValue(iso);
-          });
-        }
-        return;
-      }
-      input.setCustomValidity('');
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-  });
-  input.rollDate = picker;
-  if (current) picker.setValue(current);
-  else if (!locked) picker.goToDate(fallback);
-  applying = false;
+  const iso = isoDate(year, month, day);
+  const parsed = new Date(iso + 'T00:00:00');
+  if (parsed.getFullYear() !== year || parsed.getMonth() + 1 !== month || parsed.getDate() !== day) return '';
+  return iso;
 }
 
-document.querySelectorAll('#intake input[type="date"]').forEach(enhanceDateInput);
-updateFirstDebitDate();
+function displayDate(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return match ? match[3] + '/' + match[2] + '/' + match[1] : '';
+}
+
+function prepareDateInput(input) {
+  if (!input.isConnected || input.dataset.typedDate || input.readOnly) return;
+  const today = johannesburgDateParts();
+  const max = isoDate(today.year, today.month, today.day);
+  const min = isoDate(today.year - 100, today.month, today.day);
+  const raw = input.value || input.getAttribute('value') || '';
+  const iso = parseTypedDate(raw);
+  input.type = 'text';
+  input.dataset.typedDate = '1';
+  input.placeholder = 'DD/MM/YYYY';
+  input.inputMode = 'numeric';
+  input.autocomplete = input.name === 'birthday' ? 'bday' : 'off';
+  input.title = 'Type the date as DD/MM/YYYY, or choose it from the calendar.';
+  input.min = min;
+  input.max = max;
+  input.value = iso ? displayDate(iso) : input.value;
+
+  const wrap = document.createElement('span');
+  wrap.className = 'date-entry';
+  input.before(wrap);
+  wrap.append(input);
+
+  const picker = document.createElement('input');
+  picker.type = 'date';
+  picker.className = 'date-calendar';
+  picker.min = min;
+  picker.max = max;
+  picker.value = iso || '';
+  picker.tabIndex = 0;
+  picker.setAttribute('aria-label', input.name === 'birthday' ? 'Choose birthday' : 'Choose date');
+  wrap.append(picker);
+
+  const showTyped = () => {
+    const parsed = parseTypedDate(input.value);
+    if (!input.value.trim()) {
+      input.setCustomValidity('');
+      picker.value = '';
+      return;
+    }
+    if (!parsed || parsed < min || parsed > max) {
+      input.setCustomValidity('Enter a date as DD/MM/YYYY.');
+      return;
+    }
+    input.setCustomValidity('');
+    input.value = displayDate(parsed);
+    picker.value = parsed;
+  };
+  input.addEventListener('change', showTyped);
+  picker.addEventListener('input', () => {
+    if (!picker.value) return;
+    input.value = displayDate(picker.value);
+    input.setCustomValidity('');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+function normalizeTypedDates() {
+  const fields = [...document.querySelectorAll('#intake input[data-typed-date]')];
+  const invalid = fields.find(input => {
+    if (!input.value.trim()) return input.required;
+    const iso = parseTypedDate(input.value);
+    return !iso || iso < input.min || iso > input.max;
+  });
+  if (invalid) {
+    invalid.setCustomValidity('Enter a date as DD/MM/YYYY.');
+    invalid.reportValidity();
+    return false;
+  }
+  fields.forEach(input => {
+    const iso = parseTypedDate(input.value);
+    if (!iso) return;
+    input.value = iso;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  return true;
+}
+
+document.querySelectorAll('#intake input[type="date"]').forEach(prepareDateInput);
 
 const addressField = intake.elements.namedItem('address');
 const addressSuggestions = document.querySelector('#address-suggestions');
@@ -773,7 +759,6 @@ function postCartFields() {
 }
 
 function agreementReady() {
-  updateFirstDebitDate();
   if (!reportPaymentPerson()) return false;
   if (!updateCart()) {
     packageChoice.reportValidity();
@@ -785,6 +770,7 @@ function agreementReady() {
 
 function goToPreview() {
   saveDraftNow();
+  if (!normalizeTypedDates()) return;
   if (!agreementReady()) return;
   postCartFields();
   intake.action = intake.dataset.previewUrl;

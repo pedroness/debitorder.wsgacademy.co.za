@@ -7,7 +7,6 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self' https://api.bigdatacloud.net; form-action 'self'; base-uri 'none'">
   <title>WSG Fast Form 1 of 3</title>
   <link rel="stylesheet" href="{% static 'welcome/form.css' %}">
-  <link rel="stylesheet" href="{% static 'welcome/rolldate/rolldate.min.css' %}">
 </head>
 <body>
 <main>
@@ -100,7 +99,7 @@
     </fieldset>
     <fieldset>
       <legend>Agreement date</legend>
-      <p>Before January 2027, the first deduction date is the 25th of January 2027. From January 2027, it is the 25th of the month this form is completed. Choosing the 1st sets the first deduction to the 1st of the next month.</p>
+      <p>Choose the monthly debit day. The first deduction date is worked out from that day.</p>
       <div class="grid">
         <label>Monthly debit day
           <select name="day" required>
@@ -109,7 +108,6 @@
             {% endfor %}
           </select>
         </label>
-        <label>First deduction date<input type="date" name="start_date" value="{{ posted.start_date }}" readonly></label>
         <label>Agreement reference number<input type="text" name="reference" value="{{ posted.reference }}" readonly></label>
         <label>Agreement date<input type="date" name="contract_date" value="{{ posted.contract_date }}" readonly></label>
       </div>
@@ -127,7 +125,6 @@
   </form>
   <footer>© WSG ACADEMY - 2026</footer>
 </main>
-<script src="{% static 'welcome/rolldate/rolldate.min.js' %}"></script>
-<script src="{% static 'welcome/form.js' %}?v=20261217"></script>
+<script src="{% static 'welcome/form.js' %}?v=20261217c"></script>
 </body>
 </html>

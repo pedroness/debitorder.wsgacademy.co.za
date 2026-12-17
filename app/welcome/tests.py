@@ -33,11 +33,11 @@ class DocumentTests(TestCase):
 
     def test_home_defaults_the_debit_day_to_the_25th_of_this_month(self):
         response = Client().get("/")
-        today = johannesburg_today()
         self.assertContains(response, 'value="25th" selected')
         self.assertNotContains(response, 'name="december"')
         self.assertNotContains(response, "December debit date")
-        self.assertContains(response, f'name="start_date" value="{first_debit_date("25th", today).isoformat()}"')
+        self.assertNotContains(response, 'name="start_date"')
+        self.assertNotContains(response, "First deduction date")
 
     def test_build_document_prices_packages_and_names_on_the_server(self):
         document = build_document(
@@ -75,6 +75,8 @@ class DocumentTests(TestCase):
     def test_home_birthday_picker_defaults_eighteen_years_ago(self):
         response = Client().get("/")
         self.assertContains(response, f'value="{default_birthday(johannesburg_today()).isoformat()}"')
+        self.assertContains(response, 'type="date" name="birthday"')
+        self.assertNotContains(response, "rolldate")
 
     def test_phones_default_to_south_africa_and_keep_another_country(self):
         document = build_document({
