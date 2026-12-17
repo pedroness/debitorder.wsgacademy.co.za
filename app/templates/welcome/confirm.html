@@ -33,10 +33,10 @@
   {% if contract.otp_channel %}
   <form method="post" action="{% url 'welcome:confirm' %}">
     {% csrf_token %}
-    <label class="code-label">Confirmation code
-      {% if cell %}<a class="update-number" href="{% url 'welcome:confirm' %}?change=1">Update Number: {{ cell }}</a>{% endif %}
+    <label>Confirmation code
       <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
     </label>
+    {% if cell %}<a class="update-number" href="{% url 'welcome:confirm' %}?change=1">Update Number: {{ cell }}</a>{% endif %}
     <div class="step-actions">
       <button type="submit">Confirm code</button>
     </div>
