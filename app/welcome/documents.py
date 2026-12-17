@@ -11,10 +11,7 @@ from django.core.validators import EmailValidator
 JOHANNESBURG = ZoneInfo("Africa/Johannesburg")
 
 PACKAGES = (
-    {"id": "bjj-seniors", "label": "Brazilian Jiu Jitsu (Seniors)", "price": 1100},
-    {"id": "mma-beginners", "label": "MMA Striking (Beginners)", "price": 1100},
-    {"id": "open-mat", "label": "Brazilian Jiu Jitsu Open Mat Only", "price": 250},
-    {"id": "wsg-kidz", "label": "WSG Kidz Brazilian Jiu Jitsu", "price": 450},
+    {"id": "wsg-student", "label": "Monthly WSG Student", "price": 1100},
 )
 PACKAGE_BY_ID = {item["id"]: item for item in PACKAGES}
 

@@ -25,11 +25,11 @@ class DocumentTests(TestCase):
         self.assertEqual(first_debit_date("", date(2026, 12, 26)), date(2026, 12, 25))
         self.assertEqual(build_document({
             "day": "25th",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
         }, today=date(2026, 12, 7))["december"], "24 December")
         self.assertEqual(build_document({
             "day": "25th",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
             "december": "28 December",
         }, today=date(2026, 12, 7))["december"], "28 December")
 
@@ -48,7 +48,7 @@ class DocumentTests(TestCase):
                 "holder": "Lerato Mokoena",
                 "day": "25th",
                 "bank": "Capitec Bank",
-                "cart_package": ["bjj-seniors", "bjj-seniors", "open-mat"],
+                "cart_package": ["wsg-student", "wsg-student", "wsg-student"],
                 "cart_first": ["Thabo", "Thabo", "Thabo"],
                 "cart_surname": ["Mokoena", "Mokoena", "Mokoena"],
             },
@@ -58,9 +58,9 @@ class DocumentTests(TestCase):
         self.assertEqual(document["holder"], "Lerato Mokoena")
         self.assertEqual(
             document["package"],
-            "Brazilian Jiu Jitsu (Seniors) (Thabo Mokoena), Brazilian Jiu Jitsu (Seniors) (Thabo Mokoena), Brazilian Jiu Jitsu Open Mat Only (Thabo Mokoena)",
+            "Monthly WSG Student (Thabo Mokoena), Monthly WSG Student (Thabo Mokoena), Monthly WSG Student (Thabo Mokoena)",
         )
-        self.assertEqual(document["amount"], format_zar(2450))
+        self.assertEqual(document["amount"], format_zar(3300))
         self.assertEqual(document["start_date"], "25 December 2026")
         self.assertEqual(document["join_date"], "7 December 2026")
 
@@ -69,7 +69,7 @@ class DocumentTests(TestCase):
         self.assertEqual(default_birthday(date(2024, 2, 29)), date(2006, 2, 28))
         self.assertEqual(build_document({
             "day": "25th",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
             "birthday": "2008-12-07",
         }, today=date(2026, 12, 7))["birthday"], "7 December 2008")
 
@@ -80,7 +80,7 @@ class DocumentTests(TestCase):
     def test_phones_default_to_south_africa_and_keep_another_country(self):
         document = build_document({
             "day": "25th",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
             "cell_country": "ZA",
             "cell_number": "082 331 9653",
             "emergency_tel_country": "GB",
@@ -133,7 +133,7 @@ class DocumentTests(TestCase):
     def test_extra_students_on_one_package_keep_their_own_details(self):
         document = build_document({
             "day": "25th",
-            "cart_package": ["bjj-seniors", "bjj-seniors"],
+            "cart_package": ["wsg-student", "wsg-student"],
             "cart_first": ["Thabo", "Aya"],
             "cart_surname": ["Mokoena", "Dlamini"],
             "cart_birthday": ["2008-12-07", "2016-04-02"],
@@ -143,7 +143,7 @@ class DocumentTests(TestCase):
         }, today=date(2026, 12, 7))
         self.assertEqual(
             document["package"],
-            "Brazilian Jiu Jitsu (Seniors) (Thabo Mokoena), Brazilian Jiu Jitsu (Seniors) (Aya Dlamini)",
+            "Monthly WSG Student (Thabo Mokoena), Monthly WSG Student (Aya Dlamini)",
         )
         self.assertEqual(document["lines"][0]["birthday"], "7 December 2008")
         self.assertEqual(document["lines"][1]["birthday"], "2 April 2016")
@@ -154,7 +154,7 @@ class DocumentTests(TestCase):
     def test_agreement_date_is_today_and_a_changed_reference_is_replaced(self):
         document = build_document({
             "day": "25th",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
             "contract_date": "2020-01-01",
             "reference": "typed by hand",
         }, today=date(2026, 12, 7))
@@ -164,7 +164,7 @@ class DocumentTests(TestCase):
     def test_generated_reference_is_kept(self):
         document = build_document({
             "day": "25th",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
             "reference": "wsg20261207-ab12",
         }, today=date(2026, 12, 7))
         self.assertEqual(document["reference"], "WSG20261207-AB12")
@@ -179,7 +179,7 @@ class DocumentTests(TestCase):
         self.assertIn(f'name="reference" value="{match.group(0)}" readonly', html)
 
     def test_branch_code_defaults_from_the_bank_and_keeps_a_typed_code(self):
-        common = {"day": "25th", "cart_package": ["bjj-seniors"]}
+        common = {"day": "25th", "cart_package": ["wsg-student"]}
         self.assertEqual(
             build_document({**common, "bank": "Capitec Bank"}, today=date(2026, 12, 7))["branch"],
             "470010",
@@ -207,7 +207,7 @@ class DocumentTests(TestCase):
     def test_signing_location_fills_the_debit_order_and_liability_forms(self):
         document = build_document({
             "day": "25th",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
             "signed_at": "Durban",
         }, today=date(2026, 12, 7))
         self.assertEqual(document["signed_at"], "Durban")
@@ -220,7 +220,7 @@ class DocumentTests(TestCase):
     def test_email_addresses_must_be_valid(self):
         document = build_document({
             "day": "25th",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
             "email": "monique@wsgacademy.co.za",
             "cart_email": [""],
         }, today=date(2026, 12, 8))
@@ -229,14 +229,14 @@ class DocumentTests(TestCase):
         with self.assertRaises(FormError) as payer:
             build_document({
                 "day": "25th",
-                "cart_package": ["bjj-seniors"],
+                "cart_package": ["wsg-student"],
                 "email": "not-an-email",
             }, today=date(2026, 12, 8))
         self.assertEqual(payer.exception.message, "Enter a valid email address.")
         with self.assertRaises(FormError) as student:
             build_document({
                 "day": "25th",
-                "cart_package": ["bjj-seniors"],
+                "cart_package": ["wsg-student"],
                 "cart_email": ["student@"],
             }, today=date(2026, 12, 8))
         self.assertEqual(student.exception.message, "Enter a valid email address.")
@@ -256,7 +256,7 @@ class DocumentTests(TestCase):
     def test_pdf_places_the_same_signature_three_times(self):
         document = build_document({
             "day": "25th",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
         }, today=date(2026, 12, 8))
         html = render_to_string("welcome/pdf.html", {
             "values": document,
@@ -268,6 +268,8 @@ class DocumentTests(TestCase):
         self.assertIn("on or after the 3rd of each month", html)
         self.assertIn("in respect of service fees", html)
         self.assertIn("Name of Signatory", html)
+        self.assertIn("abbreviated name ________", html)
+        self.assertNotIn("abbreviated name <strong>WSG</strong>", html)
         self.assertNotIn("20 ordinary working days", html)
         self.assertNotIn("insufficient funds", html)
 
@@ -284,7 +286,7 @@ class PdfViewTests(TestCase):
             "day": "1st",
             "bank": "Standard Bank",
             "signed_at": "Durban",
-            "cart_package": ["wsg-kidz"],
+            "cart_package": ["wsg-student"],
             "signature": TINY_PNG,
         }
         payload.update(extra)
@@ -359,7 +361,7 @@ class PdfViewTests(TestCase):
             "day": "25th",
             "bank": "Standard Bank",
             "signed_at": "Durban",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
         })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers["X-Frame-Options"], "SAMEORIGIN")
@@ -396,7 +398,7 @@ class PdfViewTests(TestCase):
             "day": "25th",
             "bank": "Standard Bank",
             "signed_at": "Durban",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
             "preview": "1",
         })
         self.assertEqual(response.status_code, 200)
@@ -409,7 +411,7 @@ class PdfViewTests(TestCase):
         response = Client().post("/pdf/", {
             "day": "25th",
             "bank": "Standard Bank",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
         })
         self.assertEqual(response.status_code, 400)
         self.assertContains(response, "Please sign before printing.", status_code=400)
@@ -424,7 +426,7 @@ class PdfViewTests(TestCase):
             "account_type": "Savings",
             "day": "25th",
             "bank": "Capitec Business",
-            "cart_package": ["bjj-seniors"],
+            "cart_package": ["wsg-student"],
             "signature": TINY_PNG,
         })
         with tempfile.TemporaryDirectory() as folder:
