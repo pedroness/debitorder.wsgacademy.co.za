@@ -21,23 +21,20 @@ TINY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
 class DocumentTests(TestCase):
     def test_first_debit_date_uses_the_month_the_form_is_completed(self):
         self.assertEqual(first_debit_date("25th", date(2026, 12, 7)), date(2026, 12, 25))
-        self.assertEqual(first_debit_date("1st", date(2026, 12, 7)), date(2026, 12, 1))
+        self.assertEqual(first_debit_date("1st", date(2026, 12, 7)), date(2027, 1, 1))
+        self.assertEqual(first_debit_date("1st", date(2026, 6, 1)), date(2026, 7, 1))
         self.assertEqual(first_debit_date("", date(2026, 12, 26)), date(2026, 12, 25))
         self.assertEqual(build_document({
-            "day": "25th",
+            "day": "1st",
             "cart_package": ["wsg-student"],
-        }, today=date(2026, 12, 7))["december"], "24 December")
-        self.assertEqual(build_document({
-            "day": "25th",
-            "cart_package": ["wsg-student"],
-            "december": "28 December",
-        }, today=date(2026, 12, 7))["december"], "28 December")
+        }, today=date(2026, 12, 7))["start_date"], "1 January 2027")
 
     def test_home_defaults_the_debit_day_to_the_25th_of_this_month(self):
         response = Client().get("/")
         today = johannesburg_today()
         self.assertContains(response, 'value="25th" selected')
-        self.assertContains(response, 'value="24 December" selected')
+        self.assertNotContains(response, 'name="december"')
+        self.assertNotContains(response, "December debit date")
         self.assertContains(response, f'name="start_date" value="{date(today.year, today.month, 25).isoformat()}"')
 
     def test_build_document_prices_packages_and_names_on_the_server(self):
@@ -269,6 +266,8 @@ class DocumentTests(TestCase):
         self.assertIn("in respect of service fees", html)
         self.assertIn("Name of Signatory", html)
         self.assertIn("abbreviated name ________", html)
+        self.assertIn("on ________ (date)", html)
+        self.assertNotIn("24 December", html)
         self.assertNotIn("abbreviated name <strong>WSG</strong>", html)
         self.assertNotIn("20 ordinary working days", html)
         self.assertNotIn("insufficient funds", html)

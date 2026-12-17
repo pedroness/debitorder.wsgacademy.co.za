@@ -100,7 +100,7 @@
     </fieldset>
     <fieldset>
       <legend>Agreement date</legend>
-      <p>The first deduction date is the 25th of the month this form is completed, unless you choose a different monthly debit day.</p>
+      <p>The first deduction date is the 25th of the month this form is completed. Choosing the 1st sets the first deduction to the 1st of the next month.</p>
       <div class="grid">
         <label>Monthly debit day
           <select name="day" required>
@@ -110,13 +110,6 @@
           </select>
         </label>
         <label>First deduction date<input type="date" name="start_date" value="{{ posted.start_date }}" readonly></label>
-        <label>December debit date
-          <select name="december">
-            {% for choice in december_dates %}
-            <option value="{{ choice.label }}" {% if choice.selected %}selected{% endif %}>{{ choice.label }}</option>
-            {% endfor %}
-          </select>
-        </label>
         <label>Agreement reference number<input type="text" name="reference" value="{{ posted.reference }}" readonly></label>
         <label>Agreement date<input type="date" name="contract_date" value="{{ posted.contract_date }}" readonly></label>
       </div>

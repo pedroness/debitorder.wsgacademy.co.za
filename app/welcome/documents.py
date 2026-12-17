@@ -40,7 +40,6 @@ BANK_BRANCH_CODES = {
 BANKS = tuple(BANK_BRANCH_CODES)
 ACCOUNT_TYPES = ("Current (cheque)", "Savings", "Transmission")
 DEBIT_DAYS = ("25th", "1st")
-DECEMBER_DATES = ("24 December", "28 December")
 PHONE_COUNTRIES = (
     ("ZA", "South Africa", "+27", "082 123 4567"),
     ("AF", "Afghanistan", "+93", "070 123 4567"),
@@ -130,14 +129,13 @@ def selected_debit_day(value):
     return text if text in DEBIT_DAYS else "25th"
 
 
-def selected_december_date(value):
-    text = " ".join((value or "").split())
-    return text if text in DECEMBER_DATES else "24 December"
-
-
 def first_debit_date(debit_day, today):
     day_name = selected_debit_day(debit_day)
     selected_day = int(re.match(r"(\d+)", day_name).group(1))
+    if selected_day == 1:
+        year = today.year + (1 if today.month == 12 else 0)
+        month = 1 if today.month == 12 else today.month + 1
+        return date(year, month, 1)
     return date(today.year, today.month, selected_day)
 
 
@@ -324,7 +322,6 @@ def build_document(data, today=None):
     debit_day = selected_debit_day(clean_choice(data.get("day", ""), DEBIT_DAYS, "debit day"))
     bank = clean_choice(data.get("bank", ""), BANKS, "bank")
     account_type = clean_choice(data.get("account_type", ""), ACCOUNT_TYPES, "account type")
-    december = selected_december_date(clean_choice(data.get("december", ""), DECEMBER_DATES, "December debit date"))
     birthday = parse_optional_date(data.get("birthday", ""), "birthday")
     lines, total = parse_students(data)
 
@@ -361,7 +358,6 @@ def build_document(data, today=None):
         "contract_date": format_long_date(today),
         "start_date": format_long_date(start),
         "day": debit_day,
-        "december": december,
         "signed_at": values["signed_at"] or values["district"],
         "district": values["signed_at"] or values["district"],
         "lines": lines,
@@ -407,7 +403,6 @@ def form_context(data=None, error=""):
     if not posted_values["birthday"]:
         posted_values["birthday"] = default_birthday(today).isoformat()
     debit_day = selected_debit_day(posted("day"))
-    december = selected_december_date(posted("december"))
     posted_values["contract_date"] = today.isoformat()
     posted_values["reference"] = clean_reference(posted_values["reference"], today)
     posted_values["start_date"] = first_debit_date(debit_day, today).isoformat()
@@ -422,7 +417,6 @@ def form_context(data=None, error=""):
         "banks": bank_rows(posted("bank")),
         "account_types": choice_rows(ACCOUNT_TYPES, posted("account_type")),
         "debit_days": choice_rows(DEBIT_DAYS, debit_day),
-        "december_dates": choice_rows(DECEMBER_DATES, december),
         "phone_countries": [
             {"iso": iso, "name": name, "dial": dial, "example": example, "flag": country_flag(iso)}
             for iso, name, dial, example in PHONE_COUNTRIES

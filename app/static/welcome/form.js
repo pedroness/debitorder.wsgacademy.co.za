@@ -353,8 +353,16 @@ function updateFirstDebitDate() {
     firstDebitDate.value = '';
     return;
   }
-  const { year, month } = johannesburgDateParts();
-  const next = isoDate(year, month, Number(match[1]));
+  const selectedDay = Number(match[1]);
+  let { year, month } = johannesburgDateParts();
+  if (selectedDay === 1) {
+    month += 1;
+    if (month === 13) {
+      month = 1;
+      year += 1;
+    }
+  }
+  const next = isoDate(year, month, selectedDay);
   firstDebitDate.value = next;
   if (firstDebitDate.dataset.fixedDate && firstDebitDate.dataset.fixedDate !== next) {
     firstDebitDate.dataset.fixedDate = next;
