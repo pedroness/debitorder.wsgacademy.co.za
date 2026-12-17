@@ -199,12 +199,28 @@ def clean_email(value):
     return text
 
 
-def combine_phone(data, country_key, number_key):
-    number = clean_text(data.get(number_key, ""))
-    if not number:
+def national_number(number, dial):
+    text = clean_text(number)
+    if not text:
         return ""
+    compact = re.sub(r"[\s().\-]", "", text)
+    if compact.startswith("+") or compact.startswith("00"):
+        raise FormError("Enter the number without the country code.")
+    digits = re.sub(r"\D", "", compact)
+    dial_digits = re.sub(r"\D", "", dial or "")
+    if dial_digits and digits.startswith(dial_digits):
+        raise FormError("Enter the number without the country code.")
+    if not digits:
+        raise FormError("Enter a valid phone number.")
+    return text
+
+
+def combine_phone(data, country_key, number_key):
     iso = (data.get(country_key) or "").strip().upper()
     dial = PHONE_DIAL.get(iso, PHONE_DIAL["ZA"])
+    number = national_number(data.get(number_key, ""), dial)
+    if not number:
+        return ""
     return f"{dial} {number}"
 
 

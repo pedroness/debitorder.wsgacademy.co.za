@@ -274,6 +274,7 @@ function updateCart() {
       select.title = select.options[select.selectedIndex].dataset.name || '';
       number.addEventListener('input', () => { current.cellNumber = number.value; });
       inputs.append(select, number);
+      wirePhoneGroup(inputs);
       phoneLabel.append(inputs);
       field.append(phoneLabel);
       return field;
@@ -622,17 +623,54 @@ addressField.addEventListener('blur', () => {
   window.setTimeout(hideAddressSuggestions, 200);
 });
 
-document.querySelectorAll('.phone-inputs').forEach(group => {
+document.querySelectorAll('.phone-inputs').forEach(wirePhoneGroup);
+
+function extraCountryCode(number, dial) {
+  const compact = number.replace(/[\s().-]/g, '');
+  if (!compact) return '';
+  if (compact.startsWith('+') || compact.startsWith('00')) return 'Enter the number without the country code.';
+  const digits = compact.replace(/\D/g, '');
+  const dialDigits = String(dial || '').replace(/\D/g, '');
+  if (dialDigits && digits.startsWith(dialDigits)) return 'Enter the number without the country code.';
+  if (!digits) return 'Enter a valid phone number.';
+  return '';
+}
+
+function wirePhoneGroup(group) {
   const select = group.querySelector('select');
   const input = group.querySelector('input[type="tel"]');
   const showCountry = () => {
     const option = select.options[select.selectedIndex];
     input.placeholder = option.dataset.example || '';
     select.title = option.dataset.name || '';
+    input.setCustomValidity(extraCountryCode(input.value, option.dataset.dial || ''));
   };
   select.addEventListener('change', showCountry);
+  input.addEventListener('input', showCountry);
   showCountry();
-});
+}
+
+function reportPhoneNumbers(root) {
+  const inputs = () => [...(root || document).querySelectorAll('.phone-inputs input[type="tel"]')];
+  const invalid = inputs().find(input => {
+    const select = input.closest('.phone-inputs').querySelector('select');
+    const dial = select.options[select.selectedIndex].dataset.dial || '';
+    input.setCustomValidity(extraCountryCode(input.value, dial));
+    return !input.checkValidity();
+  });
+  if (!invalid) return true;
+  const editor = invalid.closest('.cart-student-edit');
+  if (editor && !editor.classList.contains('is-open')) {
+    const seatIndex = [...cartLines.children].indexOf(invalid.closest('li'));
+    if (cart[seatIndex]) {
+      cart[seatIndex].open = true;
+      updateCart();
+    }
+  }
+  const field = inputs().find(input => !input.checkValidity());
+  if (field) field.reportValidity();
+  return false;
+}
 
 const steps = [...document.querySelectorAll('.form-step')];
 const tabList = document.querySelector('.form-tabs');
@@ -648,6 +686,7 @@ function paymentPersonComplete() {
 }
 
 function reportPaymentPerson() {
+  if (!reportPhoneNumbers(document.querySelector('#step-payment'))) return false;
   const invalid = paymentRequired
     .map(name => intake.elements.namedItem(name))
     .find(field => field.value.trim() === '' || !field.checkValidity());
@@ -695,6 +734,7 @@ function advance(step) {
     packageChoice.reportValidity();
     return;
   }
+  if (step.dataset.step === 'cart' && !reportPhoneNumbers(document.querySelector('#step-cart'))) return;
   if (step.dataset.step === 'cart' && !reportStudentEmails()) return;
   const index = steps.indexOf(step);
   const openingDebit = steps[index + 1] && steps[index + 1].dataset.step === 'debit';
@@ -764,6 +804,7 @@ function agreementReady() {
     packageChoice.reportValidity();
     return false;
   }
+  if (!reportPhoneNumbers()) return false;
   if (!reportStudentEmails()) return false;
   return true;
 }

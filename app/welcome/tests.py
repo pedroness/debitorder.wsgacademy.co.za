@@ -89,6 +89,23 @@ class DocumentTests(TestCase):
         }, today=date(2026, 12, 7))
         self.assertEqual(document["cell"], "+27 082 331 9653")
         self.assertEqual(document["emergency_tel"], "+44 20 7946 0958")
+        for number in ("+27 82 331 9653", "0027823319653", "27823319653"):
+            with self.assertRaises(FormError) as error:
+                build_document({
+                    "day": "25th",
+                    "cart_package": ["wsg-student"],
+                    "cell_country": "ZA",
+                    "cell_number": number,
+                }, today=date(2026, 12, 7))
+            self.assertEqual(error.exception.message, "Enter the number without the country code.")
+        with self.assertRaises(FormError) as student:
+            build_document({
+                "day": "25th",
+                "cart_package": ["wsg-student"],
+                "cart_cell_country": ["ZA"],
+                "cart_cell_number": ["+27821111111"],
+            }, today=date(2026, 12, 7))
+        self.assertEqual(student.exception.message, "Enter the number without the country code.")
 
     def test_home_phone_country_defaults_to_south_africa(self):
         response = Client().get("/")
