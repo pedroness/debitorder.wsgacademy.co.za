@@ -49,6 +49,18 @@ def international_msisdn(cell):
     return raw
 
 
+def stored_cell(raw):
+    text = " ".join((raw or "").split())
+    if not text or len(text) > 40 or not international_msisdn(text):
+        return ""
+    if text.startswith("+"):
+        return text
+    if text.startswith("0"):
+        return f"+27 {text}"
+    digits = re.sub(r"\D", "", text)
+    return f"+{digits}"
+
+
 def mask_phone(cell):
     number = international_msisdn(cell)
     if len(number) < 4:

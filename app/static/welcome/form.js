@@ -355,6 +355,10 @@ function updateFirstDebitDate() {
   }
   const selectedDay = Number(match[1]);
   let { year, month } = johannesburgDateParts();
+  if (year < 2027) {
+    year = 2027;
+    month = 1;
+  }
   if (selectedDay === 1) {
     month += 1;
     if (month === 13) {

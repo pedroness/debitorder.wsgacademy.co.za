@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .addresses import AddressLookupError, reverse_address, search_addresses
 from .documents import FormError, build_document, form_context, signature_png
 from .models import Contract
-from .otp import check_code, confirmation_notice, issue_code, send_signed_copy
+from .otp import check_code, confirmation_notice, issue_code, send_signed_copy, stored_cell
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +146,31 @@ def signed_page(request, contract):
     })
 
 
+def contract_cell(contract):
+    payload = contract.payload if isinstance(contract.payload, dict) else {}
+    return (payload.get("cell") or "").strip()
+
+
+def update_cellphone(contract, raw):
+    stored = stored_cell(raw)
+    if not stored:
+        return "Enter a valid cellphone number."
+    payload = dict(contract.payload or {})
+    old = (payload.get("cell") or "").strip()
+    payload["cell"] = stored
+    lines = payload.get("lines")
+    if isinstance(lines, list) and old:
+        payload["lines"] = [
+            {**line, "cell": stored} if isinstance(line, dict) and line.get("cell") == old else line
+            for line in lines
+        ]
+    contract.payload = payload
+    contract.pdf = agreement_pdf(payload, bytes(contract.signature_png or b""))
+    contract.save(update_fields=["payload", "pdf"])
+    issue_code(contract)
+    return ""
+
+
 @require_http_methods(["GET", "POST"])
 def confirm(request):
     contract = signed_contract(request)
@@ -154,7 +179,14 @@ def confirm(request):
     if contract.otp_confirmed:
         return signed_page(request, contract)
     error = ""
-    if request.method == "POST" and request.POST.get("resend") == "1":
+    changing = request.GET.get("change") == "1"
+    if request.method == "POST" and request.POST.get("change_cell") == "1":
+        error = update_cellphone(contract, request.POST.get("cell_number", ""))
+        if error:
+            changing = True
+        else:
+            return redirect("welcome:confirm")
+    elif request.method == "POST" and request.POST.get("resend") == "1":
         issue_code(contract)
     elif request.method == "POST":
         error = check_code(contract, request.POST.get("code", ""))
@@ -170,8 +202,11 @@ def confirm(request):
                 )
             request.session["signed_copy_email"] = emailed_to
             return signed_page(request, contract)
+    cell = contract_cell(contract)
     return render(request, "welcome/confirm.html", {
         "contract": contract,
         "notice": confirmation_notice(contract),
+        "cell": cell,
+        "changing": changing,
         "error": error,
     })

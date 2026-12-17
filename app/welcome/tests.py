@@ -20,14 +20,16 @@ TINY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
 
 class DocumentTests(TestCase):
     def test_first_debit_date_uses_the_month_the_form_is_completed(self):
-        self.assertEqual(first_debit_date("25th", date(2026, 12, 7)), date(2026, 12, 25))
-        self.assertEqual(first_debit_date("1st", date(2026, 12, 7)), date(2027, 1, 1))
-        self.assertEqual(first_debit_date("1st", date(2026, 6, 1)), date(2026, 7, 1))
-        self.assertEqual(first_debit_date("", date(2026, 12, 26)), date(2026, 12, 25))
+        self.assertEqual(first_debit_date("25th", date(2026, 12, 7)), date(2027, 1, 25))
+        self.assertEqual(first_debit_date("1st", date(2026, 12, 7)), date(2027, 2, 1))
+        self.assertEqual(first_debit_date("1st", date(2026, 6, 1)), date(2027, 2, 1))
+        self.assertEqual(first_debit_date("", date(2026, 12, 26)), date(2027, 1, 25))
+        self.assertEqual(first_debit_date("25th", date(2027, 1, 7)), date(2027, 1, 25))
+        self.assertEqual(first_debit_date("1st", date(2027, 3, 4)), date(2027, 4, 1))
         self.assertEqual(build_document({
             "day": "1st",
             "cart_package": ["wsg-student"],
-        }, today=date(2026, 12, 7))["start_date"], "1 January 2027")
+        }, today=date(2026, 12, 7))["start_date"], "1 February 2027")
 
     def test_home_defaults_the_debit_day_to_the_25th_of_this_month(self):
         response = Client().get("/")
@@ -35,7 +37,7 @@ class DocumentTests(TestCase):
         self.assertContains(response, 'value="25th" selected')
         self.assertNotContains(response, 'name="december"')
         self.assertNotContains(response, "December debit date")
-        self.assertContains(response, f'name="start_date" value="{date(today.year, today.month, 25).isoformat()}"')
+        self.assertContains(response, f'name="start_date" value="{first_debit_date("25th", today).isoformat()}"')
 
     def test_build_document_prices_packages_and_names_on_the_server(self):
         document = build_document(
@@ -58,7 +60,7 @@ class DocumentTests(TestCase):
             "Monthly WSG Student (Thabo Mokoena), Monthly WSG Student (Thabo Mokoena), Monthly WSG Student (Thabo Mokoena)",
         )
         self.assertEqual(document["amount"], format_zar(3300))
-        self.assertEqual(document["start_date"], "25 December 2026")
+        self.assertEqual(document["start_date"], "25 January 2027")
         self.assertEqual(document["join_date"], "7 December 2026")
 
     def test_birthday_defaults_to_the_same_day_eighteen_years_ago(self):
@@ -266,7 +268,7 @@ class DocumentTests(TestCase):
         self.assertIn("in respect of service fees", html)
         self.assertIn("Name of Signatory", html)
         self.assertIn("abbreviated name ________", html)
-        self.assertIn("on ________ (date)", html)
+        self.assertNotIn("Payment Instructions due in December", html)
         self.assertNotIn("24 December", html)
         self.assertNotIn("abbreviated name <strong>WSG</strong>", html)
         self.assertNotIn("20 ordinary working days", html)
@@ -306,7 +308,11 @@ class PdfViewTests(TestCase):
         self.assertFalse(saved.otp_confirmed)
         notice = client.get("/confirm/")
         self.assertContains(notice, "sent by SMS")
-        self.assertContains(notice, "9653")
+        self.assertContains(notice, 'href="/confirm/?change=1"')
+        self.assertContains(notice, "+27 0823319653")
+        change = client.get("/confirm/?change=1")
+        self.assertContains(change, 'name="cell_number" value="+27 0823319653"')
+        self.assertContains(change, "Update number and send a new code")
         confirmed = client.post("/confirm/", {"code": "123456"})
         self.assertEqual(confirmed.status_code, 200)
         self.assertContains(confirmed, "A copy has been emailed to thabo@example.com")
@@ -335,6 +341,30 @@ class PdfViewTests(TestCase):
         self.assertContains(again, "emailed to thabo@example.com")
         self.assertNotContains(again, "Confirm the code")
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_confirm_can_replace_an_incorrect_cellphone(self):
+        client = Client()
+        with patch("welcome.otp.one_time_code", return_value="123456"), patch("welcome.otp.send_sms") as send_sms:
+            client.post("/pdf/", self.signed_post())
+            rejected = client.post("/confirm/", {"change_cell": "1", "cell_number": "123"})
+            self.assertContains(rejected, "Enter a valid cellphone number.")
+            self.assertEqual(Contract.objects.get().payload["cell"], "+27 0823319653")
+            send_sms.reset_mock()
+            with patch("welcome.otp.one_time_code", return_value="222333"):
+                response = client.post("/confirm/", {"change_cell": "1", "cell_number": "0831234567"})
+        self.assertRedirects(response, "/confirm/")
+        saved = Contract.objects.get()
+        self.assertEqual(saved.payload["cell"], "+27 0831234567")
+        self.assertTrue(bytes(saved.pdf).startswith(b"%PDF"))
+        send_sms.assert_called_once()
+        self.assertEqual(send_sms.call_args.args[0], "27831234567")
+        page = client.get("/confirm/")
+        self.assertContains(page, 'href="/confirm/?change=1"')
+        self.assertContains(page, "+27 0831234567")
+        wrong = client.post("/confirm/", {"code": "123456"})
+        self.assertContains(wrong, "That code is not correct.")
+        confirmed = client.post("/confirm/", {"code": "222333"})
+        self.assertContains(confirmed, "signed agreement is downloading")
 
     def test_sms_failure_sends_the_code_by_email(self):
         from welcome.otp import OtpDeliveryError

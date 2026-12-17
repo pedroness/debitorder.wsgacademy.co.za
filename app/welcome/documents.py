@@ -129,14 +129,22 @@ def selected_debit_day(value):
     return text if text in DEBIT_DAYS else "25th"
 
 
+DEBIT_START = date(2027, 1, 1)
+
+
+def debit_basis(today):
+    return DEBIT_START if today < DEBIT_START else today
+
+
 def first_debit_date(debit_day, today):
+    basis = debit_basis(today)
     day_name = selected_debit_day(debit_day)
     selected_day = int(re.match(r"(\d+)", day_name).group(1))
     if selected_day == 1:
-        year = today.year + (1 if today.month == 12 else 0)
-        month = 1 if today.month == 12 else today.month + 1
+        year = basis.year + (1 if basis.month == 12 else 0)
+        month = 1 if basis.month == 12 else basis.month + 1
         return date(year, month, 1)
-    return date(today.year, today.month, selected_day)
+    return date(basis.year, basis.month, selected_day)
 
 
 def format_long_date(value):
