@@ -367,20 +367,17 @@ function updateFirstDebitDate() {
     }
   }
   const next = isoDate(year, month, selectedDay);
+  firstDebitDate.dataset.fixedDate = next;
   firstDebitDate.value = next;
-  if (firstDebitDate.dataset.fixedDate && firstDebitDate.dataset.fixedDate !== next) {
-    firstDebitDate.dataset.fixedDate = next;
-    if (firstDebitDate.rollDate) {
-      firstDebitDate.rollDate.destroy();
-      firstDebitDate.rollDate = null;
-      delete firstDebitDate.dataset.dateParts;
-      enhanceDateInput(firstDebitDate);
-    }
+  if (firstDebitDate.rollDate) {
+    firstDebitDate.rollDate.destroy();
+    firstDebitDate.rollDate = null;
+    delete firstDebitDate.dataset.dateParts;
+    enhanceDateInput(firstDebitDate);
   }
 }
 
 debitDay.addEventListener('change', updateFirstDebitDate);
-updateFirstDebitDate();
 
 const bank = intake.elements.namedItem('bank');
 const branch = intake.elements.namedItem('branch');
@@ -577,6 +574,7 @@ function enhanceDateInput(input) {
 }
 
 document.querySelectorAll('#intake input[type="date"]').forEach(enhanceDateInput);
+updateFirstDebitDate();
 
 const addressField = intake.elements.namedItem('address');
 const addressSuggestions = document.querySelector('#address-suggestions');
