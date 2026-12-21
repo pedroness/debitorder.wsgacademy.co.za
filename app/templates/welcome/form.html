@@ -14,7 +14,7 @@
     <img src="{% static 'welcome/wsg-logo.png' %}" alt="WSG" width="88" height="88">
     <div>
       <h1>WSG Fast Form 1 of 3</h1>
-      <p class="form-intro">Fill in details to sign up and auto generate debit order and indemnity contract.</p>
+      <p class="form-intro">Fill in details to sign up and auto generate the indemnity contract. A debit order also includes the bank mandate.</p>
     </div>
   </header>
   <noscript><p>Enable JavaScript to fill the cart, debit date, and signing location.</p></noscript>
@@ -67,9 +67,27 @@
         <button type="button" id="add-package">Add</button>
       </div>
       <ul id="cart-lines" class="cart-lines" aria-live="polite"></ul>
-      <p><strong>Monthly debit total: <output id="cart-total"></output></strong></p>
-      <p>The R250 annual admin fee per student is separate from the monthly debit total.</p>
+      <p><strong><span id="cart-total-label">Monthly debit total</span>: <output id="cart-total"></output></strong></p>
+      <p>The R250 annual admin fee per student is separate from this total.</p>
     </fieldset>
+    <fieldset class="payment-type">
+      <legend>Payment type</legend>
+      <label class="choice"><input type="radio" name="payment_type" value="debit" required {% if posted.payment_type == "debit" %}checked{% endif %}> Debit order</label>
+      <label class="choice"><input type="radio" name="payment_type" value="upfront" {% if posted.payment_type == "upfront" %}checked{% endif %}> 3 months upfront</label>
+      <p id="payment-note" class="payment-note" hidden></p>
+    </fieldset>
+    <div id="upfront-finish" hidden>
+      <fieldset>
+        <legend>Proof of payment</legend>
+        <p class="payment-note">Send proof of payment to Monique Swart at <a href="mailto:monique@wsgacademy.co.za">monique@wsgacademy.co.za</a>.</p>
+        <div class="grid">
+          <label>Parent or legal guardian full name (if signing for the student)<input type="text" name="acceptance_name" value="{{ posted.acceptance_name }}" disabled></label>
+        </div>
+      </fieldset>
+      <div class="step-actions">
+        <button type="button" class="preview-agreement">Preview agreement</button>
+      </div>
+    </div>
     <button type="button" class="step-next" hidden>Next</button>
     </div>
     <div class="form-step" data-step="debit" id="step-debit" role="tabpanel" aria-labelledby="tab-debit" hidden>
@@ -119,12 +137,12 @@
       </div>
     </fieldset>
     <div class="step-actions">
-      <button type="button" id="preview-agreement">Preview agreement</button>
+      <button type="button" id="preview-agreement" class="preview-agreement">Preview agreement</button>
     </div>
     </div>
   </form>
   <footer>© WSG ACADEMY - 2026</footer>
 </main>
-<script src="{% static 'welcome/form.js' %}?v=20261217c"></script>
+<script src="{% static 'welcome/form.js' %}?v=20261221a"></script>
 </body>
 </html>

@@ -30,5 +30,8 @@ def upload_csv(contracts):
     writer = csv.writer(buffer)
     writer.writerow(UPLOAD_COLUMNS)
     for contract in contracts.order_by("created_at", "id"):
+        payload = contract.payload if isinstance(contract.payload, dict) else {}
+        if payload.get("payment_type") == "upfront":
+            continue
         writer.writerow(upload_row(contract))
     return buffer.getvalue()

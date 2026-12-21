@@ -12,30 +12,74 @@ def payload_value(contract, key):
     return value or "—"
 
 
+def contract_payment_type(contract):
+    payload = contract.payload if isinstance(contract.payload, dict) else {}
+    return "upfront" if payload.get("payment_type") == "upfront" else "debit"
+
+
+class PaymentTypeFilter(admin.SimpleListFilter):
+    title = "payment type"
+    parameter_name = "payment_type"
+
+    def lookups(self, request, model_admin):
+        return (
+            ("debit", "Debit order"),
+            ("upfront", "3 months upfront"),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == "upfront":
+            return queryset.filter(payload__payment_type="upfront")
+        if self.value() == "debit":
+            return queryset.exclude(payload__contains={"payment_type": "upfront"})
+        return queryset
+
+
+class FormsCompletedFilter(admin.SimpleListFilter):
+    title = "forms completed"
+    parameter_name = "forms_completed"
+
+    def lookups(self, request, model_admin):
+        return (
+            ("yes", "Completed"),
+            ("no", "Not completed"),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == "yes":
+            return queryset.filter(otp_confirmed=True)
+        if self.value() == "no":
+            return queryset.filter(otp_confirmed=False)
+        return queryset
+
+
 @admin.register(Contract)
 class ContractAdmin(admin.ModelAdmin):
     list_display = (
         "account_holder",
+        "payment_type",
         "bank",
         "account_number",
         "monthly_amount",
         "reference",
         "created_at",
-        "otp_confirmed",
+        "forms_completed",
         "mandate",
     )
+    list_filter = (PaymentTypeFilter, FormsCompletedFilter)
     list_display_links = ("account_holder",)
     search_fields = ("reference", "payload__holder", "payload__bank", "payload__account")
     ordering = ("-created_at",)
     change_list_template = "admin/welcome/contract/change_list.html"
     readonly_fields = (
         "account_holder",
+        "payment_type",
         "bank",
         "account_number",
         "monthly_amount",
         "reference",
         "created_at",
-        "otp_confirmed",
+        "forms_completed",
         "mandate",
     )
     fields = readonly_fields
@@ -44,9 +88,24 @@ class ContractAdmin(admin.ModelAdmin):
         return False
 
     def account_holder(self, obj):
-        return payload_value(obj, "holder")
+        holder = payload_value(obj, "holder")
+        if holder != "—":
+            return holder
+        return payload_value(obj, "student_name")
 
     account_holder.short_description = "Account holder"
+
+    def payment_type(self, obj):
+        return "3 months upfront" if contract_payment_type(obj) == "upfront" else "Debit order"
+
+    payment_type.short_description = "Payment type"
+
+    def forms_completed(self, obj):
+        return obj.otp_confirmed
+
+    forms_completed.boolean = True
+    forms_completed.short_description = "Forms completed"
+    forms_completed.admin_order_field = "otp_confirmed"
 
     def bank(self, obj):
         return payload_value(obj, "bank")
@@ -63,7 +122,9 @@ class ContractAdmin(admin.ModelAdmin):
 
     def mandate(self, obj):
         url = reverse("admin:welcome_contract_mandate", args=[obj.pk])
-        return format_html('<a href="{}">Debit mandate</a>', url)
+        payload = obj.payload if isinstance(obj.payload, dict) else {}
+        label = "Agreement" if payload.get("payment_type") == "upfront" else "Debit mandate"
+        return format_html('<a href="{}">{}</a>', url, label)
 
     mandate.short_description = "Debit mandate"
 

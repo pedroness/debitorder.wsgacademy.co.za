@@ -5,3 +5,26 @@
 </li>
 {{ block.super }}
 {% endblock %}
+{% block content_title %}
+{{ block.super }}
+<nav class="contract-toggles" aria-label="Filter forms">
+  <p>
+    <strong>Payment type</strong>
+    <a href="?{% if request.GET.forms_completed %}forms_completed={{ request.GET.forms_completed }}{% endif %}" {% if not request.GET.payment_type %}aria-current="page"{% endif %}>All</a>
+    <a href="?payment_type=debit{% if request.GET.forms_completed %}&amp;forms_completed={{ request.GET.forms_completed }}{% endif %}" {% if request.GET.payment_type == "debit" %}aria-current="page"{% endif %}>Debit order</a>
+    <a href="?payment_type=upfront{% if request.GET.forms_completed %}&amp;forms_completed={{ request.GET.forms_completed }}{% endif %}" {% if request.GET.payment_type == "upfront" %}aria-current="page"{% endif %}>3 months upfront</a>
+  </p>
+  <p>
+    <strong>Forms completed</strong>
+    <a href="?{% if request.GET.payment_type %}payment_type={{ request.GET.payment_type }}{% endif %}" {% if not request.GET.forms_completed %}aria-current="page"{% endif %}>All</a>
+    <a href="?{% if request.GET.payment_type %}payment_type={{ request.GET.payment_type }}&amp;{% endif %}forms_completed=yes" {% if request.GET.forms_completed == "yes" %}aria-current="page"{% endif %}>Completed</a>
+    <a href="?{% if request.GET.payment_type %}payment_type={{ request.GET.payment_type }}&amp;{% endif %}forms_completed=no" {% if request.GET.forms_completed == "no" %}aria-current="page"{% endif %}>Not completed</a>
+  </p>
+</nav>
+<style>
+  .contract-toggles { margin: 0 0 16px; }
+  .contract-toggles p { margin: 0 0 8px; }
+  .contract-toggles a { margin-left: 8px; }
+  .contract-toggles a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+</style>
+{% endblock %}

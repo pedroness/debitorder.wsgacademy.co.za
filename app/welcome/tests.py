@@ -114,7 +114,13 @@ class DocumentTests(TestCase):
         self.assertContains(response, 'class="contact-row"', count=2)
         self.assertContains(response, "<title>WSG Fast Form 1 of 3</title>")
         self.assertContains(response, "<h1>WSG Fast Form 1 of 3</h1>")
-        self.assertContains(response, "Fill in details to sign up and auto generate debit order and indemnity contract.")
+        self.assertContains(response, "Fill in details to sign up and auto generate the indemnity contract. A debit order also includes the bank mandate.")
+        self.assertContains(response, 'name="payment_type" value="debit"')
+        self.assertContains(response, 'name="payment_type" value="upfront"')
+        self.assertContains(response, "3 months upfront")
+        self.assertContains(response, "Send proof of payment to Monique Swart at")
+        self.assertContains(response, 'href="mailto:monique@wsgacademy.co.za"')
+        self.assertContains(response, 'id="upfront-finish" hidden')
         self.assertContains(response, 'type="email" name="email"')
         self.assertContains(response, 'pattern="[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}"')
         self.assertContains(response, ">Your Address<input")
@@ -135,7 +141,7 @@ class DocumentTests(TestCase):
         self.assertNotContains(response, "Place Signed")
         self.assertContains(response, 'type="hidden" name="signed_at"')
         self.assertNotContains(response, "Use current location")
-        self.assertContains(response, 'id="preview-agreement">Preview agreement</button>')
+        self.assertContains(response, 'id="preview-agreement" class="preview-agreement">Preview agreement</button>')
         self.assertNotContains(response, "Create JSON")
         self.assertNotContains(response, 'id="signature-pad"')
         self.assertNotContains(response, "Print / Save as PDF")
@@ -288,9 +294,57 @@ class DocumentTests(TestCase):
         self.assertIn("Name of Signatory", html)
         self.assertNotIn("abbreviated name", html)
         self.assertNotIn("Payment Instructions due in December", html)
+        self.assertIn("Monthly WSG Student", html)
+        self.assertIn("R 1 100.00 per month", html)
+        self.assertNotIn("Brazilian Jiu Jitsu", html)
+        self.assertNotIn("Open Mat ONLY", html)
+        self.assertNotIn("WSG Kidz", html)
+        self.assertNotIn("R 450.00", html)
+        self.assertNotIn("R 350.00", html)
+        self.assertNotIn("R 200.00", html)
         self.assertNotIn("24 December", html)
         self.assertNotIn("20 ordinary working days", html)
         self.assertNotIn("insufficient funds", html)
+
+    def test_upfront_payment_leaves_out_the_bank_mandate(self):
+        document = build_document({
+            "payment_type": "upfront",
+            "day": "25th",
+            "bank": "Capitec Bank",
+            "account": "1234567890",
+            "holder": "Thabo Mokoena",
+            "cart_package": ["wsg-student"],
+            "first_name": "Thabo",
+            "surname": "Mokoena",
+        }, today=date(2026, 12, 8))
+        self.assertTrue(document["upfront"])
+        self.assertEqual(document["payment_label"], "3 months upfront")
+        self.assertEqual(document["amount"], format_zar(3300))
+        self.assertEqual(document["monthly_amount"], format_zar(1100))
+        self.assertEqual(document["bank"], "")
+        self.assertEqual(document["account"], "")
+        self.assertEqual(document["holder"], "")
+        self.assertEqual(document["start_date"], "")
+        html = render_to_string("welcome/pdf.html", {
+            "values": document,
+            "logo_uri": "file:///tmp/wsg-logo.png",
+            "signature_uri": TINY_PNG,
+        })
+        self.assertEqual(html.count(TINY_PNG), 1)
+        self.assertIn("ENROLMENT &amp; LIABILITY RELEASE FORM", html)
+        self.assertIn("3 months upfront", html)
+        self.assertIn(format_zar(3300), html)
+        self.assertNotIn("Q LINK Transact", html)
+        self.assertNotIn("Payment Authority and Mandate", html)
+        self.assertNotIn("Payments are collected by monthly debit order.", html)
+
+    def test_unknown_payment_type_is_rejected(self):
+        with self.assertRaises(FormError) as error:
+            build_document({
+                "payment_type": "cash",
+                "cart_package": ["wsg-student"],
+            }, today=date(2026, 12, 8))
+        self.assertEqual(error.exception.message, "Choose a payment type.")
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
@@ -544,6 +598,39 @@ class DebitOrderAdminTests(TestCase):
         self.assertContains(response, "Aya Nkosi")
         self.assertContains(response, "Debit mandate")
         self.assertContains(response, "Export all")
+        self.assertContains(response, "Payment type")
+        self.assertContains(response, "Forms completed")
+        self.assertContains(response, "3 months upfront")
+
+    def test_admin_toggles_payment_type_and_completed_forms(self):
+        Contract.objects.filter(reference="WSG-1").update(otp_confirmed=True)
+        Contract.objects.create(
+            reference="WSG-UPFRONT",
+            payload={
+                "student_name": "Lebo Dlamini",
+                "payment_type": "upfront",
+                "amount": "R 3 300,00",
+            },
+            signature_png=b"png",
+            pdf=b"%PDF-3",
+            otp_confirmed=True,
+        )
+        upfront = self.client.get("/admin/welcome/contract/?payment_type=upfront")
+        self.assertContains(upfront, "Lebo Dlamini")
+        self.assertNotContains(upfront, "Thabo Mokoena")
+        self.assertNotContains(upfront, "Aya Nkosi")
+        debit = self.client.get("/admin/welcome/contract/?payment_type=debit")
+        self.assertContains(debit, "Thabo Mokoena")
+        self.assertContains(debit, "Aya Nkosi")
+        self.assertNotContains(debit, "Lebo Dlamini")
+        completed = self.client.get("/admin/welcome/contract/?forms_completed=yes")
+        self.assertContains(completed, "Thabo Mokoena")
+        self.assertContains(completed, "Lebo Dlamini")
+        self.assertNotContains(completed, "Aya Nkosi")
+        pending = self.client.get("/admin/welcome/contract/?payment_type=debit&forms_completed=no")
+        self.assertContains(pending, "Aya Nkosi")
+        self.assertNotContains(pending, "Thabo Mokoena")
+        self.assertNotContains(pending, "Lebo Dlamini")
 
     def test_export_includes_every_debit_order_and_only_upload_columns(self):
         response = self.client.get("/admin/welcome/contract/export/")
@@ -558,6 +645,18 @@ class DebitOrderAdminTests(TestCase):
         self.assertIn("99887766", text)
         self.assertNotIn("thabo@example.com", text)
         self.assertNotIn("WSG-1", text)
+        Contract.objects.create(
+            reference="WSG-UPFRONT",
+            payload={
+                "student_name": "Upfront Student",
+                "payment_type": "upfront",
+                "amount": "R 3 300,00",
+            },
+            signature_png=b"png",
+            pdf=b"%PDF-3",
+        )
+        upfront_export = self.client.get("/admin/welcome/contract/export/")
+        self.assertNotIn("Upfront Student", upfront_export.content.decode())
 
     def test_delete_removes_the_debit_order(self):
         pk = Contract.objects.get(reference="WSG-2").pk

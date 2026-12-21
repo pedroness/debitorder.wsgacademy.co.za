@@ -286,11 +286,13 @@ function updateCart() {
     packageChoice.setCustomValidity('Enter a smaller total quantity.');
     valid = false;
   }
-  cartTotal.value = valid ? moneyFormat.format(total) : '—';
+  const shownTotal = paymentType() === 'upfront' ? total * 3 : total;
+  cartTotal.value = valid ? moneyFormat.format(shownTotal) : '—';
+  const totalLabel = document.querySelector('#cart-total-label');
+  if (totalLabel) totalLabel.textContent = paymentType() === 'upfront' ? '3 months upfront total' : 'Monthly debit total';
   const packagePrompt = document.querySelector('#package-prompt');
   if (packagePrompt) packagePrompt.hidden = cart.length > 0;
-  const cartNext = document.querySelector('#step-cart .step-next');
-  if (cartNext) cartNext.hidden = cart.length === 0;
+  syncPaymentChoice();
   scheduleSave();
   return valid && cart.length > 0 && total > 0;
 }
@@ -330,7 +332,6 @@ packageQty.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('pageshow', updateCart);
-updateCart();
 
 function johannesburgDateParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-ZA', {
@@ -381,19 +382,27 @@ if (accountHolder.value.trim() && accountHolder.value.trim() !== accountHolderNa
 accountHolder.addEventListener('input', () => {
   accountHolderEdited = accountHolder.value.trim() !== accountHolderName();
 });
-const acceptanceName = intake.elements.namedItem('acceptance_name');
+const acceptanceNames = [...intake.querySelectorAll('[name="acceptance_name"]')];
 let acceptanceEdited = false;
+
+function acceptanceValue() {
+  const field = acceptanceNames.find(item => !item.disabled) || acceptanceNames[0];
+  return field ? field.value : '';
+}
 
 function updateAcceptanceName() {
   if (acceptanceEdited) return;
-  acceptanceName.value = accountHolderName();
+  acceptanceNames.forEach(field => { field.value = accountHolderName(); });
 }
 
-if (acceptanceName.value.trim() && acceptanceName.value.trim() !== accountHolderName()) {
+if (acceptanceValue().trim() && acceptanceValue().trim() !== accountHolderName()) {
   acceptanceEdited = true;
 }
-acceptanceName.addEventListener('input', () => {
-  acceptanceEdited = acceptanceName.value.trim() !== accountHolderName();
+acceptanceNames.forEach(field => {
+  field.addEventListener('input', () => {
+    acceptanceEdited = field.value.trim() !== accountHolderName();
+    acceptanceNames.forEach(other => { if (other !== field) other.value = field.value; });
+  });
 });
 
 function updatePayerStudents() {
@@ -678,6 +687,50 @@ const tabs = [...tabList.querySelectorAll('[role="tab"]')];
 const paymentRequired = ['first_name', 'surname', 'birthday', 'cell_number', 'email', 'address', 'emergency_name', 'emergency_tel_number'];
 let reached = 0;
 
+function paymentType() {
+  const checked = intake.querySelector('input[name="payment_type"]:checked');
+  return checked ? checked.value : '';
+}
+
+function isUpfront() {
+  return paymentType() === 'upfront';
+}
+
+function visibleSteps() {
+  return steps.filter(step => !(isUpfront() && step.dataset.step === 'debit'));
+}
+
+function syncPaymentChoice() {
+  const upfront = isUpfront();
+  const note = document.querySelector('#payment-note');
+  if (note) {
+    note.hidden = !paymentType();
+    note.textContent = upfront
+      ? '3 months upfront includes the liability section. Bank details and the debit-order mandate are left out.'
+      : 'Debit order includes the bank details step and the mandate.';
+  }
+  const finish = document.querySelector('#upfront-finish');
+  if (finish) finish.hidden = !(upfront && cart.length > 0);
+  const cartNext = document.querySelector('#step-cart .step-next');
+  if (cartNext) cartNext.hidden = cart.length === 0 || upfront;
+  const debitTab = document.querySelector('#tab-debit');
+  if (debitTab) debitTab.hidden = upfront;
+  document.querySelectorAll('#step-debit input, #step-debit select, #step-debit button').forEach(field => {
+    field.disabled = upfront;
+  });
+  acceptanceNames.forEach(field => {
+    const onUpfront = Boolean(field.closest('#upfront-finish'));
+    field.disabled = onUpfront ? !upfront : upfront;
+  });
+  if (upfront && cart.length > 0) {
+    updateAcceptanceName();
+    requestSigningLocation(false);
+  }
+  const debitIndex = steps.findIndex(step => step.dataset.step === 'debit');
+  if (upfront && debitIndex >= 0 && reached >= debitIndex) reached = Math.max(0, debitIndex - 1);
+  if (upfront && steps[debitIndex] && !steps[debitIndex].hidden) showStep(steps.findIndex(step => step.dataset.step === 'cart'));
+}
+
 function paymentPersonComplete() {
   return paymentRequired.every(name => {
     const field = intake.elements.namedItem(name);
@@ -697,16 +750,21 @@ function reportPaymentPerson() {
 const formTitle = document.querySelector('header h1');
 
 function showStep(index) {
-  const title = 'WSG Fast Form ' + (index + 1) + ' of ' + steps.length;
+  const visible = visibleSteps();
+  if (!visible.includes(steps[index])) {
+    index = steps.indexOf(visible[visible.length - 1] || steps[0]);
+  }
+  const position = visible.indexOf(steps[index]);
+  const title = 'WSG Fast Form ' + (position + 1) + ' of ' + visible.length;
   formTitle.textContent = title;
   document.title = title;
   tabList.hidden = reached < 1;
   steps.forEach((step, stepIndex) => {
-    const visible = stepIndex === index;
-    step.hidden = !visible;
-    tabs[stepIndex].setAttribute('aria-selected', visible ? 'true' : 'false');
-    tabs[stepIndex].disabled = stepIndex > reached;
-    tabs[stepIndex].tabIndex = visible ? 0 : -1;
+    const onScreen = stepIndex === index;
+    step.hidden = !onScreen;
+    tabs[stepIndex].setAttribute('aria-selected', onScreen ? 'true' : 'false');
+    tabs[stepIndex].disabled = stepIndex > reached || (isUpfront() && step.dataset.step === 'debit');
+    tabs[stepIndex].tabIndex = onScreen ? 0 : -1;
   });
   if (steps[index] && steps[index].dataset.step === 'debit') updateAcceptanceName();
   scheduleSave();
@@ -736,6 +794,15 @@ function advance(step) {
   }
   if (step.dataset.step === 'cart' && !reportPhoneNumbers(document.querySelector('#step-cart'))) return;
   if (step.dataset.step === 'cart' && !reportStudentEmails()) return;
+  if (step.dataset.step === 'cart' && !paymentType()) {
+    const choice = intake.querySelector('input[name="payment_type"]');
+    if (choice) choice.reportValidity();
+    return;
+  }
+  if (step.dataset.step === 'cart' && isUpfront()) {
+    goToPreview();
+    return;
+  }
   const index = steps.indexOf(step);
   const openingDebit = steps[index + 1] && steps[index + 1].dataset.step === 'debit';
   if (openingDebit) requestSigningLocation(false);
@@ -759,6 +826,15 @@ tabs.forEach((tab, index) => {
     showStep(index);
   });
 });
+
+intake.querySelectorAll('input[name="payment_type"]').forEach(choice => {
+  choice.addEventListener('change', () => {
+    syncPaymentChoice();
+    updateCart();
+  });
+});
+syncPaymentChoice();
+updateCart();
 
 if ((intake.hasAttribute('data-open-all') || (restoredStep === null && cart.length > 0)) && paymentPersonComplete()) {
   reached = steps.length - 1;
@@ -818,16 +894,20 @@ function goToPreview() {
   HTMLFormElement.prototype.submit.call(intake);
 }
 
-document.querySelector('#preview-agreement').addEventListener('click', goToPreview);
+document.querySelectorAll('.preview-agreement').forEach(button => {
+  button.addEventListener('click', goToPreview);
+});
 
 intake.addEventListener('submit', event => {
   event.preventDefault();
-  const last = steps[steps.length - 1];
+  const open = visibleSteps();
+  const last = open[open.length - 1];
   if (last.hidden) {
     saveDraftNow();
-    const step = steps.findLast(item => !item.hidden);
+    const step = open.findLast(item => !item.hidden);
     const next = step && step.querySelector('.step-next');
-    if (next) next.click();
+    if (next && !next.hidden) next.click();
+    else goToPreview();
     return;
   }
   goToPreview();

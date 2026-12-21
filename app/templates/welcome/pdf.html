@@ -59,6 +59,7 @@
   {% include "welcome/_reference.html" %}
   <p class="keep">Keep this page for your own information and reference</p>
 
+  {% if not values.upfront %}
   <div class="signing-document">
     <div class="doc-brand">
       <img src="{{ logo_uri }}" alt="">
@@ -98,6 +99,7 @@
     <div class="sign-row"><span class="sig-block">{% if signature_uri %}<img src="{{ signature_uri }}" alt="">{% endif %}</span> <span class="u">{{ values.holder }}</span></div>
     <p>Signature as used for operating on the account &nbsp;&nbsp; Name of Signatory</p>
   </div>
+  {% endif %}
 
   <div class="liability-release">
     <div class="doc-brand">
@@ -126,7 +128,11 @@
     <p>Martial Arts instruction and related classes offered by WSG Mixed Martial Arts Academy and its owners and employees may involve sparring and physical contact with other individuals, which may, in an unlikely event, result in risk and/or injury to the participant. By signing below, I am acknowledging my intent to release, waive and discharge WSG Mixed Martial Arts Academy and all owners, staff and coaches from any claim or liability to myself, or my child/children, hereafter occurring at or around the Academy, from any cause whatsoever.</p>
     <h3>Terms and Conditions:</h3>
     <p>I further agree that I have read, understood and accept all terms and conditions included herein.</p>
+    {% if values.upfront %}
+    <p>I agree to make payment to WSG Academy and its relevant Coaches 3 months upfront, in the amount of {{ values.amount }}.</p>
+    {% else %}
     <p>I agree to make payment to WSG Academy and its relevant Coaches by either Debit Order or EFT Bank Transfer as per my selection on page 3.</p>
+    {% endif %}
     <p>In addition, I confirm my understanding that I am responsible for each months full payment in advance, whether I attend all classes or not and I hereby agree to give WSG Martial Arts Academy notice of my intent to discontinue Martial Arts tuition by contacting the relevant Coach.</p>
     <p>NOTE: Students under the age of 18 to have liability release signed by parent or legal guardian.</p>
     <p>I <span class="u">{{ values.acceptance_name }}</span> hereby confirm my acceptance and understanding of the above and that I am legally and duly authorised to sign my acceptance.</p>

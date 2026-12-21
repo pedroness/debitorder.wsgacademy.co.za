@@ -40,6 +40,10 @@ BANK_BRANCH_CODES = {
 BANKS = tuple(BANK_BRANCH_CODES)
 ACCOUNT_TYPES = ("Current (cheque)", "Savings", "Transmission")
 DEBIT_DAYS = ("25th", "1st")
+PAYMENT_DEBIT = "debit"
+PAYMENT_UPFRONT = "upfront"
+PAYMENT_TYPES = (PAYMENT_DEBIT, PAYMENT_UPFRONT)
+UPFRONT_MONTHS = 3
 PHONE_COUNTRIES = (
     ("ZA", "South Africa", "+27", "082 123 4567"),
     ("AF", "Afghanistan", "+93", "070 123 4567"),
@@ -127,6 +131,15 @@ def johannesburg_today(now=None):
 def selected_debit_day(value):
     text = " ".join((value or "").split())
     return text if text in DEBIT_DAYS else "25th"
+
+
+def selected_payment_type(value):
+    text = " ".join((value or "").split())
+    if not text:
+        return PAYMENT_DEBIT
+    if text not in PAYMENT_TYPES:
+        raise FormError("Choose a payment type.")
+    return text
 
 
 DEBIT_START = date(2027, 1, 1)
@@ -343,15 +356,18 @@ def build_document(data, today=None):
     today = today or johannesburg_today()
     values = {name: clean_text(data.get(name, "")) for name in TEXT_FIELDS}
     values["email"] = clean_email(values["email"])
-    debit_day = selected_debit_day(clean_choice(data.get("day", ""), DEBIT_DAYS, "debit day"))
-    bank = clean_choice(data.get("bank", ""), BANKS, "bank")
-    account_type = clean_choice(data.get("account_type", ""), ACCOUNT_TYPES, "account type")
+    payment_type = selected_payment_type(data.get("payment_type", ""))
+    upfront = payment_type == PAYMENT_UPFRONT
+    debit_day = "" if upfront else selected_debit_day(clean_choice(data.get("day", ""), DEBIT_DAYS, "debit day"))
+    bank = "" if upfront else clean_choice(data.get("bank", ""), BANKS, "bank")
+    account_type = "" if upfront else clean_choice(data.get("account_type", ""), ACCOUNT_TYPES, "account type")
     birthday = parse_optional_date(data.get("birthday", ""), "birthday")
     lines, total = parse_students(data)
 
     student_name = " ".join(part for part in (values["first_name"], values["surname"]) if part)
-    start = first_debit_date(debit_day, today)
+    start = None if upfront else first_debit_date(debit_day, today)
     acceptance_name = values["acceptance_name"] or student_name
+    payable = total * UPFRONT_MONTHS if upfront else total
 
     return {
         "student_name": student_name,
@@ -368,19 +384,23 @@ def build_document(data, today=None):
         "email": values["email"],
         "emergency_name": values["emergency_name"],
         "emergency_tel": combine_phone(data, "emergency_tel_country", "emergency_tel_number"),
-        "holder": values["holder"],
+        "holder": "" if upfront else values["holder"],
         "address": values["address"],
         "bank": bank,
-        "branch": values["branch"] or BANK_BRANCH_CODES.get(bank, ""),
-        "account": values["account"],
+        "branch": "" if upfront else (values["branch"] or BANK_BRANCH_CODES.get(bank, "")),
+        "account": "" if upfront else values["account"],
         "account_type": account_type,
         "package": ", ".join(seat_label(line) for line in lines),
-        "amount": format_zar(total),
-        "deduction_date": f"{debit_day} of each month",
-        "frequency": "Monthly",
+        "amount": format_zar(payable),
+        "monthly_amount": format_zar(total),
+        "payment_type": payment_type,
+        "payment_label": "3 months upfront" if upfront else "Monthly debit order",
+        "upfront": upfront,
+        "deduction_date": "" if upfront else f"{debit_day} of each month",
+        "frequency": "3 months upfront" if upfront else "Monthly",
         "reference": clean_reference(values["reference"], today),
         "contract_date": format_long_date(today),
-        "start_date": format_long_date(start),
+        "start_date": "" if upfront else format_long_date(start),
         "day": debit_day,
         "signed_at": values["signed_at"] or values["district"],
         "district": values["signed_at"] or values["district"],
@@ -423,7 +443,7 @@ def form_context(data=None, error=""):
             })
 
     today = johannesburg_today()
-    posted_values = {name: posted(name) for name in (*TEXT_FIELDS, "birthday", "contract_date", "start_date", "cell_number", "emergency_tel_number")}
+    posted_values = {name: posted(name) for name in (*TEXT_FIELDS, "birthday", "contract_date", "start_date", "cell_number", "emergency_tel_number", "payment_type")}
     if not posted_values["birthday"]:
         posted_values["birthday"] = default_birthday(today).isoformat()
     debit_day = selected_debit_day(posted("day"))
