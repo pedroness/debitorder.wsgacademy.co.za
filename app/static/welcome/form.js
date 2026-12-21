@@ -405,9 +405,15 @@ acceptanceNames.forEach(field => {
   });
 });
 
+function updatePaymentReference() {
+  const reference = document.querySelector('#payment-reference');
+  if (reference) reference.textContent = accountHolderName().replace(/\s+/g, '') || 'your full name, no spaces';
+}
+
 function updatePayerStudents() {
   updateAccountHolder();
   updateAcceptanceName();
+  updatePaymentReference();
   syncLinkedStudents();
 }
 firstName.addEventListener('input', updatePayerStudents);
@@ -835,6 +841,7 @@ intake.querySelectorAll('input[name="payment_type"]').forEach(choice => {
 });
 syncPaymentChoice();
 updateCart();
+updatePaymentReference();
 
 if ((intake.hasAttribute('data-open-all') || (restoredStep === null && cart.length > 0)) && paymentPersonComplete()) {
   reached = steps.length - 1;

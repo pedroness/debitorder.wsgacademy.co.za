@@ -79,6 +79,13 @@
     <div id="upfront-finish" hidden>
       <fieldset>
         <legend>Proof of payment</legend>
+        <p class="payment-note">Pay 3 months upfront into this account:</p>
+        <ul class="bank-details">
+          <li>Capitec Business</li>
+          <li>WSG Academy</li>
+          <li>1056171197</li>
+          <li>Reference: <span id="payment-reference">your full name, no spaces</span></li>
+        </ul>
         <p class="payment-note">Send proof of payment to Monique Swart at <a href="mailto:monique@wsgacademy.co.za">monique@wsgacademy.co.za</a>.</p>
         <div class="grid">
           <label>Parent or legal guardian full name (if signing for the student)<input type="text" name="acceptance_name" value="{{ posted.acceptance_name }}" disabled></label>
@@ -143,6 +150,6 @@
   </form>
   <footer>© WSG ACADEMY - 2026</footer>
 </main>
-<script src="{% static 'welcome/form.js' %}?v=20261221a"></script>
+<script src="{% static 'welcome/form.js' %}?v=20261221b"></script>
 </body>
 </html>
