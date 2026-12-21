@@ -25,6 +25,8 @@
     table.classes th { background: #1a3a6e; color: white; text-align: left; padding: 3px 5px; border: 1px solid #1a3a6e; }
     table.classes td { text-align: left; padding: 3px 5px; border: 1px solid #222; vertical-align: top; }
     table.classes td.fee { white-space: nowrap; }
+    ul { margin: 2px 0 6px; padding-left: 16px; }
+    li { margin: 0 0 2px; }
     .keep { margin: 8px 0 0; font-weight: 700; }
     .signing-document, .liability-release { break-before: page; }
     .choice { font-weight: 700; }
@@ -50,26 +52,21 @@
   <header class="doc-brand page-rule">
     <img src="{{ logo_uri }}" alt="">
     <div>
-      <p class="doc-title">WSG Mixed Martial Arts Academy</p>
+      <p class="doc-title">WSG Academy</p>
       <p class="doc-kicker">INFORMATION</p>
     </div>
   </header>
-  <h2>CLASS &amp; PAYMENT DETAILS</h2>
+  <h2>CLASS &amp; PAYMENT DETAILS &amp; LIABILITY RELEASE</h2>
   <p><strong>PLEASE READ CAREFULLY</strong></p>
   {% include "welcome/_reference.html" %}
-  <p class="keep">Keep this page for your own information and reference</p>
 
   {% if not values.upfront %}
   <div class="signing-document">
     <div class="doc-brand">
       <img src="{{ logo_uri }}" alt="">
-      <p class="doc-title">WSG Mixed Martial Arts Academy</p>
+      <p class="doc-title">WSG Academy</p>
     </div>
     <h2>STUDENT DETAILS</h2>
-    <p>Please complete the following 2 forms</p>
-    <p>Please select (tick) your payment preference:</p>
-    <p class="choice">☑ Monthly Debit Order (Complete form below)</p>
-    <p>3-Monthly EFT Payments</p>
     {% for line in values.lines %}
     <table class="student-row">
       <tr>
@@ -104,16 +101,14 @@
   <div class="liability-release">
     <div class="doc-brand">
       <img src="{{ logo_uri }}" alt="">
-      <p class="doc-title">WSG Mixed Martial Arts Academy</p>
+      <p class="doc-title">WSG Academy</p>
     </div>
     <h2>ENROLMENT &amp; LIABILITY RELEASE FORM AND T’s &amp; C’s</h2>
-    <p><strong>COMPLETE AND HAND ALL FORMS BACK BY SECOND LESSON</strong></p>
-    <p><strong>PLEASE READ CAREFULLY AND SIGN ACCEPTANCE</strong></p>
     <p>As the environment that you will be training in will require physical contact with other individuals, there is an unlikely but possible risk of accident or injury.</p>
     <p>Classes are taught in a highly controlled and non-aggressive environment by experienced Coaches, ensuring that the risk of injury is slim, but this cannot be guaranteed.</p>
-    <p>All students training at WSG MMA Academy are required to sign their acceptance of the risks, as a standard procedure.</p>
-    <p>Please complete the Liability Release below and ensure that it is handed back to one of your Coaches before you commence training.</p>
-    <p>Should you be under the age of 18, please ensure that this form is signed by your legal guardian.</p>
+    <p>All students training at WSG Academy are required to sign their acceptance of the risks, as a standard procedure.</p>
+    <p>Your Liability Release has been completed below, as part of your sign-up process at https://debitorder.wsgacademy.co.za</p>
+    <p>Should you be under the age of 18, please ensure that your legal guardian’s details were submitted on the sign-up link.</p>
     <h3>STUDENT’S INFORMATION (Please print clearly and complete IN FULL)</h3>
     {% for line in values.lines %}
     <p>Package: <span class="u">{{ line.label }}</span></p>
@@ -122,19 +117,15 @@
     {% endfor %}
     <p>In Case of Emergency Contact Name: <span class="u">{{ values.emergency_name }}</span> Tel: <span class="u">{{ values.emergency_tel }}</span></p>
     <h3>Medical Release:</h3>
-    <p>The Student/Legal Guardian hereby confirms that they know of no medical condition that would prevent them from partaking in classes offered by WSG Mixed Martial Arts Academy.</p>
+    <p>The Student/Legal Guardian hereby confirms that they know of no medical condition that would prevent them from partaking in classes offered by WSG Academy.</p>
     <p>In the event of an emergency, the Student/Legal Guardian hereby authorises transportation and licensed personnel to perform any accepted medical procedures deemed necessary or advisable and agrees to bare the expense of any such transportation or procedure.</p>
     <h3>Release of Liability:</h3>
-    <p>Martial Arts instruction and related classes offered by WSG Mixed Martial Arts Academy and its owners and employees may involve sparring and physical contact with other individuals, which may, in an unlikely event, result in risk and/or injury to the participant. By signing below, I am acknowledging my intent to release, waive and discharge WSG Mixed Martial Arts Academy and all owners, staff and coaches from any claim or liability to myself, or my child/children, hereafter occurring at or around the Academy, from any cause whatsoever.</p>
+    <p>Martial Arts instruction and related classes offered by WSG Academy and its owners and employees will involve physical contact with other individuals, which may, in an unlikely event, result in risk and/or injury to the student. By signing below, I am acknowledging my intent to release, waive and discharge WSG Academy and all owners, staff and coaches from any claim or liability to myself, or my child/children, hereafter occurring at or around the Academy, from any cause whatsoever.</p>
     <h3>Terms and Conditions:</h3>
     <p>I further agree that I have read, understood and accept all terms and conditions included herein.</p>
-    {% if values.upfront %}
-    <p>I agree to make payment to WSG Academy and its relevant Coaches 3 months upfront, in the amount of {{ values.amount }}.</p>
-    {% else %}
-    <p>I agree to make payment to WSG Academy and its relevant Coaches by either Debit Order or EFT Bank Transfer as per my selection on page 3.</p>
-    {% endif %}
-    <p>In addition, I confirm my understanding that I am responsible for each months full payment in advance, whether I attend all classes or not and I hereby agree to give WSG Martial Arts Academy notice of my intent to discontinue Martial Arts tuition by contacting the relevant Coach.</p>
-    <p>NOTE: Students under the age of 18 to have liability release signed by parent or legal guardian.</p>
+    <p>I agree to make payment to WSG Academy by either Monthly Debit Order or EFT Bank Transfer (3 months at a time) as per my selection.</p>
+    <p>In addition, I confirm my understanding that I am responsible for each month’s full payment in advance, whether I attend all classes or not and I hereby agree to give WSG Academy written notice of my intent to discontinue Martial Arts tuition, via email or WhatsApp.</p>
+    <p>NOTE: Students under the age of 18 to have the liability release signed by a parent or legal guardian.</p>
     <p>I <span class="u">{{ values.acceptance_name }}</span> hereby confirm my acceptance and understanding of the above and that I am legally and duly authorised to sign my acceptance.</p>
     <p class="sign-row">Signed: <span class="sig-large">{% if signature_uri %}<img src="{{ signature_uri }}" alt="">{% endif %}</span> on this day <span class="u">{{ values.signing_day }}</span>/<span class="u">{{ values.signing_month_number }}</span>/<span class="u">{{ values.signing_year }}</span></p>
     <p>(SIGNATURE)</p>
