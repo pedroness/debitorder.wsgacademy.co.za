@@ -753,17 +753,11 @@ function reportPaymentPerson() {
   return !invalid;
 }
 
-const formTitle = document.querySelector('header h1');
-
 function showStep(index) {
   const visible = visibleSteps();
   if (!visible.includes(steps[index])) {
     index = steps.indexOf(visible[visible.length - 1] || steps[0]);
   }
-  const position = visible.indexOf(steps[index]);
-  const title = 'WSG Fast Form ' + (position + 1) + ' of ' + visible.length;
-  formTitle.textContent = title;
-  document.title = title;
   tabList.hidden = reached < 1;
   steps.forEach((step, stepIndex) => {
     const onScreen = stepIndex === index;
