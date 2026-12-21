@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self' https://api.bigdatacloud.net; form-action 'self'; base-uri 'none'">
-  <title>WSG Fast Form 1 of 3</title>
+  <title>WSG Fast Form 1 of 4</title>
   <link rel="stylesheet" href="{% static 'welcome/form.css' %}">
 </head>
 <body>
@@ -13,7 +13,7 @@
   <header class="brand">
     <img src="{% static 'welcome/wsg-logo.png' %}" alt="WSG" width="88" height="88">
     <div>
-      <h1>WSG Fast Form 1 of 3</h1>
+      <h1>WSG Fast Form 1 of 4</h1>
       <p class="form-intro">Fill in details to sign up and auto generate the indemnity contract. A debit order also includes the bank mandate.</p>
     </div>
   </header>
@@ -24,6 +24,7 @@
     {{ restored_cart|json_script:"restored-cart" }}
     <div class="form-tabs" role="tablist" aria-label="Forms" hidden>
       <button type="button" role="tab" id="tab-payment" aria-controls="step-payment" aria-selected="true">Payment Person</button>
+      <button type="button" role="tab" id="tab-paytype" aria-controls="step-paytype" aria-selected="false" disabled>Payment type</button>
       <button type="button" role="tab" id="tab-cart" aria-controls="step-cart" aria-selected="false" disabled>Membership/Student Details</button>
       <button type="button" role="tab" id="tab-debit" aria-controls="step-debit" aria-selected="false" disabled>Bank Debit Details</button>
     </div>
@@ -51,6 +52,15 @@
     </fieldset>
     <button type="button" class="step-next">Next</button>
     </div>
+    <div class="form-step" data-step="paytype" id="step-paytype" role="tabpanel" aria-labelledby="tab-paytype" hidden>
+    <fieldset class="payment-type">
+      <legend>Payment type</legend>
+      <label class="choice"><input type="radio" name="payment_type" value="debit" required {% if posted.payment_type == "debit" %}checked{% endif %}> Debit order</label>
+      <label class="choice"><input type="radio" name="payment_type" value="upfront" {% if posted.payment_type == "upfront" %}checked{% endif %}> 3 months upfront</label>
+      <p id="payment-note" class="payment-note" hidden></p>
+    </fieldset>
+    <button type="button" class="step-next">Next</button>
+    </div>
     <div class="form-step" data-step="cart" id="step-cart" role="tabpanel" aria-labelledby="tab-cart" hidden>
     <fieldset>
       <legend>Membership/Student Details</legend>
@@ -69,12 +79,6 @@
       <ul id="cart-lines" class="cart-lines" aria-live="polite"></ul>
       <p><strong><span id="cart-total-label">Monthly debit total</span>: <output id="cart-total"></output></strong></p>
       <p>The R250 annual admin fee per student is separate from this total.</p>
-    </fieldset>
-    <fieldset class="payment-type">
-      <legend>Payment type</legend>
-      <label class="choice"><input type="radio" name="payment_type" value="debit" required {% if posted.payment_type == "debit" %}checked{% endif %}> Debit order</label>
-      <label class="choice"><input type="radio" name="payment_type" value="upfront" {% if posted.payment_type == "upfront" %}checked{% endif %}> 3 months upfront</label>
-      <p id="payment-note" class="payment-note" hidden></p>
     </fieldset>
     <div id="upfront-finish" hidden>
       <fieldset>
@@ -150,6 +154,6 @@
   </form>
   <footer>© WSG ACADEMY - 2026</footer>
 </main>
-<script src="{% static 'welcome/form.js' %}?v=20261221b"></script>
+<script src="{% static 'welcome/form.js' %}?v=20261221c"></script>
 </body>
 </html>

@@ -794,17 +794,17 @@ function reportStudentEmails() {
 
 function advance(step) {
   if (step.dataset.step === 'payment' && !reportPaymentPerson()) return;
+  if (step.dataset.step === 'paytype' && !paymentType()) {
+    const choice = intake.querySelector('input[name="payment_type"]');
+    if (choice) choice.reportValidity();
+    return;
+  }
   if (step.dataset.step === 'cart' && !updateCart()) {
     packageChoice.reportValidity();
     return;
   }
   if (step.dataset.step === 'cart' && !reportPhoneNumbers(document.querySelector('#step-cart'))) return;
   if (step.dataset.step === 'cart' && !reportStudentEmails()) return;
-  if (step.dataset.step === 'cart' && !paymentType()) {
-    const choice = intake.querySelector('input[name="payment_type"]');
-    if (choice) choice.reportValidity();
-    return;
-  }
   if (step.dataset.step === 'cart' && isUpfront()) {
     goToPreview();
     return;
@@ -837,6 +837,8 @@ intake.querySelectorAll('input[name="payment_type"]').forEach(choice => {
   choice.addEventListener('change', () => {
     syncPaymentChoice();
     updateCart();
+    const current = steps.findIndex(step => !step.hidden);
+    if (current >= 0) showStep(current);
   });
 });
 syncPaymentChoice();
@@ -848,7 +850,8 @@ if ((intake.hasAttribute('data-open-all') || (restoredStep === null && cart.leng
   showStep(reached);
 } else if (restoredStep !== null && paymentPersonComplete()) {
   reached = Math.min(Math.max(restoredStep, 0), steps.length - 1);
-  if (cart.length === 0 && reached > 1) reached = 1;
+  const cartIndex = steps.findIndex(step => step.dataset.step === 'cart');
+  if (cart.length === 0 && reached > cartIndex) reached = cartIndex;
   showStep(reached);
 } else {
   showStep(0);
