@@ -242,6 +242,46 @@ def selected_phone_country(value):
     return iso if iso in PHONE_DIAL else "ZA"
 
 
+PHONE_EXAMPLE = {iso: example for iso, _name, _dial, example in PHONE_COUNTRIES}
+
+
+def phone_country_rows():
+    return [
+        {"iso": iso, "name": name, "dial": dial, "example": example, "flag": country_flag(iso)}
+        for iso, name, dial, example in PHONE_COUNTRIES
+    ]
+
+
+def split_stored_phone(cell):
+    digits = re.sub(r"\D", "", cell or "")
+    matches = sorted(
+        (
+            (len(re.sub(r"\D", "", dial)), iso)
+            for iso, dial in PHONE_DIAL.items()
+            if digits.startswith(re.sub(r"\D", "", dial))
+        ),
+        reverse=True,
+    )
+    iso = matches[0][1] if matches else "ZA"
+    if any(item[1] == "ZA" for item in matches):
+        iso = "ZA"
+    return iso, local_phone_display(cell, iso)
+
+
+def local_phone_display(cell, iso="ZA"):
+    iso = selected_phone_country(iso)
+    dial_digits = re.sub(r"\D", "", PHONE_DIAL[iso])
+    digits = re.sub(r"\D", "", cell or "")
+    if digits.startswith("00"):
+        digits = digits[2:]
+    if digits.startswith(dial_digits) and len(digits) >= len(dial_digits) + 8:
+        digits = digits[len(dial_digits):]
+    example_digits = re.sub(r"\D", "", PHONE_EXAMPLE.get(iso, ""))
+    if example_digits.startswith("0") and digits and not digits.startswith("0"):
+        digits = "0" + digits
+    return digits
+
+
 def clean_choice(value, options, label):
     text = clean_text(value)
     if not text:
@@ -461,10 +501,7 @@ def form_context(data=None, error=""):
         "banks": bank_rows(posted("bank")),
         "account_types": choice_rows(ACCOUNT_TYPES, posted("account_type")),
         "debit_days": choice_rows(DEBIT_DAYS, debit_day),
-        "phone_countries": [
-            {"iso": iso, "name": name, "dial": dial, "example": example, "flag": country_flag(iso)}
-            for iso, name, dial, example in PHONE_COUNTRIES
-        ],
+        "phone_countries": phone_country_rows(),
         "cell_country": selected_phone_country(posted("cell_country")),
         "emergency_tel_country": selected_phone_country(posted("emergency_tel_country")),
         "posted": posted_values,

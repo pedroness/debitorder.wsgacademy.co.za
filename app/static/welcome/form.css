@@ -30,6 +30,11 @@ td, th { text-align: left; padding: 8px; border-bottom: 1px solid #cbd4de; verti
 .phone-inputs { display: flex; flex-wrap: wrap; gap: 8px; }
 .phone-inputs select { flex: 0 0 auto; width: auto; padding-left: 6px; padding-right: 2px; }
 .phone-inputs input { flex: 1 1 8rem; width: auto; min-width: 0; }
+@keyframes phone-autofill { from { opacity: 0.99; } to { opacity: 1; } }
+.phone-inputs input:-webkit-autofill { animation-name: phone-autofill; }
+@keyframes date-autofill { from { opacity: 0.99; } to { opacity: 1; } }
+.date-entry input[data-typed-date]:-webkit-autofill { animation-name: date-autofill; }
+.date-entry input.date-calendar:disabled { opacity: 1; cursor: default; }
 .address-find { position: relative; grid-column: 1 / -1; }
 .address-suggestions { position: absolute; z-index: 5; left: 0; right: 0; background: white; border: 1px solid #78899d; border-radius: 6px; margin-top: 4px; max-height: 220px; overflow: auto; }
 .address-suggestions button { display: block; width: 100%; margin: 0; text-align: left; background: white; color: #162333; font-weight: 400; border-radius: 0; padding: 8px 10px; }
@@ -86,4 +91,29 @@ td, th { text-align: left; padding: 8px; border-bottom: 1px solid #cbd4de; verti
 .date-entry { display: flex; gap: 8px; align-items: stretch; margin-top: 5px; }
 .date-entry input { margin-top: 0; }
 .date-entry input[type="text"] { flex: 1 1 auto; width: auto; min-width: 0; }
-.date-entry input[type="date"] { flex: 0 0 3.4rem; width: 3.4rem; padding-left: 4px; padding-right: 2px; }
+.date-entry input.date-calendar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 2.75rem;
+  width: 2.75rem;
+  padding: 0;
+  color: transparent;
+  caret-color: transparent;
+  cursor: pointer;
+}
+.date-entry input.date-calendar::-webkit-datetime-edit,
+.date-entry input.date-calendar::-webkit-datetime-edit-fields-wrapper,
+.date-entry input.date-calendar::-webkit-inner-spin-button,
+.date-entry input.date-calendar::-webkit-clear-button {
+  display: none;
+}
+.date-entry input.date-calendar::-webkit-calendar-picker-indicator {
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0 auto;
+  padding: 0;
+  cursor: pointer;
+  opacity: 1;
+}

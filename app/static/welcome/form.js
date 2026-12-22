@@ -84,6 +84,10 @@ function applyDraft() {
     const field = intake.elements.namedItem(name);
     if (!field || !('value' in field)) return;
     if (field.tagName === 'SELECT' && ![...field.options].some(option => option.value === value)) return;
+    if (typeof field.setAttribute === 'function') {
+      field.dataset.rawDate = value;
+      field.setAttribute('value', value);
+    }
     field.value = value;
   });
   if (Array.isArray(draft.cart)) {
@@ -240,6 +244,10 @@ function updateCart() {
       const input = document.createElement('input');
       input.type = type;
       input.value = value;
+      if (type === 'date') {
+        input.dataset.rawDate = value;
+        input.setAttribute('value', value);
+      }
       if (type === 'email') {
         input.pattern = '[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}';
         input.title = 'Enter a valid email address.';
@@ -275,6 +283,7 @@ function updateCart() {
       number.addEventListener('input', () => { current.cellNumber = number.value; });
       inputs.append(select, number);
       wirePhoneGroup(inputs);
+      current.cellNumber = number.value;
       phoneLabel.append(inputs);
       field.append(phoneLabel);
       return field;
@@ -332,17 +341,6 @@ packageQty.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('pageshow', updateCart);
-
-function johannesburgDateParts(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-ZA', {
-    timeZone: 'Africa/Johannesburg',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric'
-  }).formatToParts(date);
-  const value = type => Number(parts.find(part => part.type === type).value);
-  return { year: value('year'), month: value('month'), day: value('day') };
-}
 
 const bank = intake.elements.namedItem('bank');
 const branch = intake.elements.namedItem('branch');
@@ -458,6 +456,8 @@ function requestSigningLocation(force) {
 
 signedAt.addEventListener('focus', () => requestSigningLocation(false));
 
+document.querySelectorAll('#intake input[type="date"]').forEach(prepareDateInput);
+
 ['contract_date', 'reference'].forEach(name => {
   const input = intake.elements.namedItem(name);
   const value = input.value;
@@ -466,117 +466,6 @@ signedAt.addEventListener('focus', () => requestSigningLocation(false));
   input.addEventListener('input', restore);
   input.addEventListener('change', restore);
 });
-
-function isoDate(year, month, day) {
-  return String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
-}
-
-function parseTypedDate(text) {
-  const value = text.trim();
-  let match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  let year;
-  let month;
-  let day;
-  if (match) {
-    year = Number(match[1]);
-    month = Number(match[2]);
-    day = Number(match[3]);
-  } else {
-    match = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(value);
-    if (!match) return '';
-    day = Number(match[1]);
-    month = Number(match[2]);
-    year = Number(match[3]);
-  }
-  const iso = isoDate(year, month, day);
-  const parsed = new Date(iso + 'T00:00:00');
-  if (parsed.getFullYear() !== year || parsed.getMonth() + 1 !== month || parsed.getDate() !== day) return '';
-  return iso;
-}
-
-function displayDate(iso) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  return match ? match[3] + '/' + match[2] + '/' + match[1] : '';
-}
-
-function prepareDateInput(input) {
-  if (!input.isConnected || input.dataset.typedDate || input.readOnly) return;
-  const today = johannesburgDateParts();
-  const max = isoDate(today.year, today.month, today.day);
-  const min = isoDate(today.year - 100, today.month, today.day);
-  const raw = input.value || input.getAttribute('value') || '';
-  const iso = parseTypedDate(raw);
-  input.type = 'text';
-  input.dataset.typedDate = '1';
-  input.placeholder = 'DD/MM/YYYY';
-  input.inputMode = 'numeric';
-  input.autocomplete = input.name === 'birthday' ? 'bday' : 'off';
-  input.title = 'Type the date as DD/MM/YYYY, or choose it from the calendar.';
-  input.min = min;
-  input.max = max;
-  input.value = iso ? displayDate(iso) : input.value;
-
-  const wrap = document.createElement('span');
-  wrap.className = 'date-entry';
-  input.before(wrap);
-  wrap.append(input);
-
-  const picker = document.createElement('input');
-  picker.type = 'date';
-  picker.className = 'date-calendar';
-  picker.min = min;
-  picker.max = max;
-  picker.value = iso || '';
-  picker.tabIndex = 0;
-  picker.setAttribute('aria-label', input.name === 'birthday' ? 'Choose birthday' : 'Choose date');
-  wrap.append(picker);
-
-  const showTyped = () => {
-    const parsed = parseTypedDate(input.value);
-    if (!input.value.trim()) {
-      input.setCustomValidity('');
-      picker.value = '';
-      return;
-    }
-    if (!parsed || parsed < min || parsed > max) {
-      input.setCustomValidity('Enter a date as DD/MM/YYYY.');
-      return;
-    }
-    input.setCustomValidity('');
-    input.value = displayDate(parsed);
-    picker.value = parsed;
-  };
-  input.addEventListener('change', showTyped);
-  picker.addEventListener('input', () => {
-    if (!picker.value) return;
-    input.value = displayDate(picker.value);
-    input.setCustomValidity('');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-}
-
-function normalizeTypedDates() {
-  const fields = [...document.querySelectorAll('#intake input[data-typed-date]')];
-  const invalid = fields.find(input => {
-    if (!input.value.trim()) return input.required;
-    const iso = parseTypedDate(input.value);
-    return !iso || iso < input.min || iso > input.max;
-  });
-  if (invalid) {
-    invalid.setCustomValidity('Enter a date as DD/MM/YYYY.');
-    invalid.reportValidity();
-    return false;
-  }
-  fields.forEach(input => {
-    const iso = parseTypedDate(input.value);
-    if (!iso) return;
-    input.value = iso;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  return true;
-}
-
-document.querySelectorAll('#intake input[type="date"]').forEach(prepareDateInput);
 
 const addressField = intake.elements.namedItem('address');
 const addressSuggestions = document.querySelector('#address-suggestions');
@@ -640,35 +529,11 @@ addressField.addEventListener('blur', () => {
 
 document.querySelectorAll('.phone-inputs').forEach(wirePhoneGroup);
 
-function extraCountryCode(number, dial) {
-  const compact = number.replace(/[\s().-]/g, '');
-  if (!compact) return '';
-  if (compact.startsWith('+') || compact.startsWith('00')) return 'Enter the number without the country code.';
-  const digits = compact.replace(/\D/g, '');
-  const dialDigits = String(dial || '').replace(/\D/g, '');
-  if (dialDigits && digits.startsWith(dialDigits)) return 'Enter the number without the country code.';
-  if (!digits) return 'Enter a valid phone number.';
-  return '';
-}
-
-function wirePhoneGroup(group) {
-  const select = group.querySelector('select');
-  const input = group.querySelector('input[type="tel"]');
-  const showCountry = () => {
-    const option = select.options[select.selectedIndex];
-    input.placeholder = option.dataset.example || '';
-    select.title = option.dataset.name || '';
-    input.setCustomValidity(extraCountryCode(input.value, option.dataset.dial || ''));
-  };
-  select.addEventListener('change', showCountry);
-  input.addEventListener('input', showCountry);
-  showCountry();
-}
-
 function reportPhoneNumbers(root) {
   const inputs = () => [...(root || document).querySelectorAll('.phone-inputs input[type="tel"]')];
   const invalid = inputs().find(input => {
     const select = input.closest('.phone-inputs').querySelector('select');
+    cleanPhoneInput(input, select);
     const dial = select.options[select.selectedIndex].dataset.dial || '';
     input.setCustomValidity(extraCountryCode(input.value, dial));
     return !input.checkValidity();

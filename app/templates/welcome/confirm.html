@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'">
   <title>Confirm the code</title>
-  <link rel="stylesheet" href="{% static 'welcome/form.css' %}">
+  <link rel="stylesheet" href="{% static 'welcome/form.css' %}?v=20261222e">
 </head>
 <body>
 <main>
@@ -22,9 +22,7 @@
   <form method="post" action="{% url 'welcome:confirm' %}">
     {% csrf_token %}
     <input type="hidden" name="change_cell" value="1">
-    <label>Cellphone
-      <input type="tel" name="cell_number" value="{{ cell }}" inputmode="tel" autocomplete="tel" required>
-    </label>
+    {% include "welcome/_phone.html" with label="Cellphone" country_name="cell_country" number_name="cell_number" selected=cell_country number=cell_number %}
     <div class="step-actions">
       <button type="submit">Update number and send a new code</button>
     </div>
@@ -36,7 +34,7 @@
     <label>Confirmation code
       <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
     </label>
-    {% if cell %}<a class="update-number" href="{% url 'welcome:confirm' %}?change=1">Update Number: {{ cell }}</a>{% endif %}
+    {% if cell_number %}<a class="update-number" href="{% url 'welcome:confirm' %}?change=1">Update Number: {{ cell_number }}</a>{% endif %}
     <div class="step-actions">
       <button type="submit">Confirm code</button>
     </div>
@@ -49,5 +47,7 @@
   </form>
   <footer>© WSG ACADEMY - 2026</footer>
 </main>
+<script src="{% static 'welcome/fields.js' %}?v=20261222g"></script>
+<script src="{% static 'welcome/confirm.js' %}?v=20261222e"></script>
 </body>
 </html>

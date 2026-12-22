@@ -9,7 +9,17 @@ from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .addresses import AddressLookupError, reverse_address, search_addresses
-from .documents import FormError, build_document, form_context, signature_png
+from .documents import (
+    FormError,
+    PHONE_DIAL,
+    build_document,
+    form_context,
+    local_phone_display,
+    phone_country_rows,
+    selected_phone_country,
+    signature_png,
+    split_stored_phone,
+)
 from .models import Contract
 from .otp import check_code, confirmation_notice, issue_code, send_signed_copy, stored_cell
 
@@ -151,8 +161,11 @@ def contract_cell(contract):
     return (payload.get("cell") or "").strip()
 
 
-def update_cellphone(contract, raw):
-    stored = stored_cell(raw)
+def update_cellphone(contract, raw, country=""):
+    iso = selected_phone_country(country) if country else split_stored_phone(raw)[0]
+    local = local_phone_display(raw, iso)
+    dial = PHONE_DIAL.get(iso, PHONE_DIAL["ZA"])
+    stored = stored_cell(f"{dial} {local}" if local else raw)
     if not stored:
         return "Enter a valid cellphone number."
     payload = dict(contract.payload or {})
@@ -181,7 +194,11 @@ def confirm(request):
     error = ""
     changing = request.GET.get("change") == "1"
     if request.method == "POST" and request.POST.get("change_cell") == "1":
-        error = update_cellphone(contract, request.POST.get("cell_number", ""))
+        error = update_cellphone(
+            contract,
+            request.POST.get("cell_number", ""),
+            request.POST.get("cell_country", ""),
+        )
         if error:
             changing = True
         else:
@@ -203,10 +220,17 @@ def confirm(request):
             request.session["signed_copy_email"] = emailed_to
             return signed_page(request, contract)
     cell = contract_cell(contract)
+    cell_country, cell_number = split_stored_phone(cell)
+    if request.method == "POST" and request.POST.get("change_cell") == "1":
+        cell_country = selected_phone_country(request.POST.get("cell_country") or cell_country)
+        cell_number = local_phone_display(request.POST.get("cell_number", ""), cell_country) or request.POST.get("cell_number", "")
     return render(request, "welcome/confirm.html", {
         "contract": contract,
         "notice": confirmation_notice(contract),
         "cell": cell,
+        "cell_country": cell_country,
+        "cell_number": cell_number,
+        "phone_countries": phone_country_rows(),
         "changing": changing,
         "error": error,
     })
