@@ -507,5 +507,6 @@ def form_context(data=None, error=""):
         "cell_country": selected_phone_country(posted("cell_country")),
         "emergency_tel_country": selected_phone_country(posted("emergency_tel_country")),
         "posted": posted_values,
+        "contract_date_display": today.strftime("%d/%m/%Y"),
         "restored_cart": restored,
     }

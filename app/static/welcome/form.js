@@ -458,7 +458,7 @@ signedAt.addEventListener('focus', () => requestSigningLocation(false));
 
 document.querySelectorAll('#intake input[type="date"]').forEach(prepareDateInput);
 
-['contract_date', 'reference'].forEach(name => {
+['reference'].forEach(name => {
   const input = intake.elements.namedItem(name);
   const value = input.value;
   const restore = () => { input.value = value; };

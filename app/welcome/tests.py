@@ -218,7 +218,8 @@ class DocumentTests(TestCase):
     def test_home_agreement_fields_are_locked_to_today(self):
         response = Client().get("/")
         today = johannesburg_today()
-        self.assertContains(response, f'name="contract_date" value="{today.isoformat()}" readonly')
+        self.assertContains(response, today.strftime("%d/%m/%Y"))
+        self.assertNotContains(response, 'name="contract_date"')
         html = response.content.decode()
         match = re.search(r"WSG\d{8}-[A-F0-9]{4}", html)
         self.assertIsNotNone(match)
