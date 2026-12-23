@@ -34,7 +34,7 @@ td, th { text-align: left; padding: 8px; border-bottom: 1px solid #cbd4de; verti
 .phone-inputs input:-webkit-autofill { animation-name: phone-autofill; }
 @keyframes date-autofill { from { opacity: 0.99; } to { opacity: 1; } }
 .date-entry input[data-typed-date]:-webkit-autofill { animation-name: date-autofill; }
-.date-entry input.date-calendar:disabled { opacity: 1; cursor: default; }
+.date-calendar-button:disabled { background: #eef2f6; cursor: default; }
 .date-error { margin: 6px 0 0; color: #8a1f1f; font-weight: 700; }
 .date-error[hidden] { display: none; }
 .address-find { position: relative; grid-column: 1 / -1; }
@@ -93,29 +93,36 @@ td, th { text-align: left; padding: 8px; border-bottom: 1px solid #cbd4de; verti
 .date-entry { display: flex; gap: 8px; align-items: stretch; margin-top: 5px; }
 .date-entry input { margin-top: 0; }
 .date-entry input[type="text"] { flex: 1 1 auto; width: auto; min-width: 0; }
-.date-entry input.date-calendar {
+.date-calendar-wrap {
+  position: relative;
+  flex: 0 0 2.75rem;
+  width: 2.75rem;
+}
+.date-calendar-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 2.75rem;
   width: 2.75rem;
+  min-height: 44px;
   padding: 0;
-  color: transparent;
-  caret-color: transparent;
-  cursor: pointer;
+  border: 1px solid #78899d;
+  border-radius: 6px;
+  background: white;
+  color: #193d61;
 }
-.date-entry input.date-calendar::-webkit-datetime-edit,
-.date-entry input.date-calendar::-webkit-datetime-edit-fields-wrapper,
-.date-entry input.date-calendar::-webkit-inner-spin-button,
-.date-entry input.date-calendar::-webkit-clear-button {
-  display: none;
-}
-.date-entry input.date-calendar::-webkit-calendar-picker-indicator {
-  display: block;
+.date-calendar-button svg {
   width: 1.15rem;
   height: 1.15rem;
-  margin: 0 auto;
+  pointer-events: none;
+}
+.date-entry input.date-calendar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
   padding: 0;
-  cursor: pointer;
-  opacity: 1;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
 }

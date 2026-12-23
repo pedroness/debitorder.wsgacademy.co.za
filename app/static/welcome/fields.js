@@ -150,16 +150,36 @@ function prepareDateInput(input) {
   input.before(wrap);
   wrap.append(input);
 
+  const pickerWrap = document.createElement('span');
+  pickerWrap.className = 'date-calendar-wrap';
+  const pickerButton = document.createElement('button');
+  pickerButton.type = 'button';
+  pickerButton.className = 'date-calendar-button';
+  pickerButton.disabled = locked;
+  pickerButton.setAttribute('aria-label', input.name === 'birthday' ? 'Choose birthday' : 'Choose date');
+  pickerButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3.5v4M16 3.5v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   const picker = document.createElement('input');
   picker.type = 'date';
   picker.className = 'date-calendar';
   picker.min = min;
   picker.max = max;
   picker.value = iso || '';
-  picker.tabIndex = locked ? -1 : 0;
+  picker.tabIndex = -1;
   picker.disabled = locked;
-  picker.setAttribute('aria-label', input.name === 'birthday' ? 'Choose birthday' : 'Choose date');
-  wrap.append(picker);
+  picker.setAttribute('aria-hidden', 'true');
+  pickerWrap.append(pickerButton, picker);
+  wrap.append(pickerWrap);
+  pickerButton.addEventListener('click', () => {
+    if (picker.disabled) return;
+    if (typeof picker.showPicker === 'function') {
+      try {
+        picker.showPicker();
+        return;
+      } catch (error) {}
+    }
+    picker.focus();
+    picker.click();
+  });
 
   const showTyped = () => {
     const parsed = typedDateIso(input.value);
