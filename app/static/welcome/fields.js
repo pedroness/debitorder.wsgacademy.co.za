@@ -55,6 +55,76 @@ function displayDate(iso) {
   return match ? match[3] + '/' + match[2] + '/' + match[1] : '';
 }
 
+function typedDateIso(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  const parsed = parseTypedDate(text);
+  if (parsed) return parsed;
+  const digits = text.replace(/\D/g, '');
+  return digits.length === 8 ? parseEightDigits(digits) : '';
+}
+
+function dateProblem(input, options) {
+  const blankOk = Boolean(options && options.blankOk);
+  const incompleteOk = Boolean(options && options.incompleteOk);
+  const value = String(input.value || '').trim();
+  if (!value) return input.required && !blankOk ? 'Enter a date as DD/MM/YYYY.' : '';
+  const iso = typedDateIso(value);
+  if (!iso) {
+    const digits = value.replace(/\D/g, '');
+    if (incompleteOk && digits.length < 8) return '';
+    return 'Enter a date as DD/MM/YYYY.';
+  }
+  if ((input.min && iso < input.min) || (input.max && iso > input.max)) {
+    return 'Enter a date between ' + displayDate(input.min) + ' and ' + displayDate(input.max) + '.';
+  }
+  return '';
+}
+
+function dateErrorNode(input) {
+  const wrap = input.closest('.date-entry') || input;
+  const host = wrap.parentElement;
+  let error = host.querySelector(':scope > .date-error');
+  if (!error) {
+    error = document.createElement('p');
+    error.className = 'date-error';
+    error.hidden = true;
+    error.setAttribute('role', 'alert');
+    wrap.after(error);
+  }
+  return error;
+}
+
+function showDateError(input, message) {
+  const error = dateErrorNode(input);
+  error.textContent = message || '';
+  error.hidden = !message;
+  input.setCustomValidity(message || '');
+  input.setAttribute('aria-invalid', message ? 'true' : 'false');
+}
+
+function refreshDateError(input, incompleteOk) {
+  showDateError(input, dateProblem(input, { blankOk: incompleteOk, incompleteOk }));
+}
+
+function reportDateField(input, focus) {
+  const message = dateProblem(input, { blankOk: !input.required, incompleteOk: false });
+  showDateError(input, message);
+  if (!message) return true;
+  if (focus !== false) input.focus();
+  return false;
+}
+
+function reportTypedDates(root) {
+  const scope = root || document.querySelector('#intake') || document;
+  const fields = [...scope.querySelectorAll('input[data-typed-date]')].filter(input => !input.readOnly);
+  let invalid = null;
+  fields.forEach(input => {
+    if (!reportDateField(input, false) && !invalid) invalid = input;
+  });
+  return invalid;
+}
+
 function prepareDateInput(input) {
   if (!input.isConnected || input.dataset.typedDate) return;
   const locked = input.readOnly;
@@ -92,22 +162,20 @@ function prepareDateInput(input) {
   wrap.append(picker);
 
   const showTyped = () => {
-    const parsed = parseTypedDate(input.value) || parseEightDigits(input.value.replace(/\D/g, ''));
+    const parsed = typedDateIso(input.value);
     if (!input.value.trim()) {
-      input.setCustomValidity('');
+      refreshDateError(input, false);
       picker.value = '';
       return;
     }
-    if (!parsed || parsed < min || parsed > max) {
-      input.setCustomValidity('Enter a date as DD/MM/YYYY.');
-      return;
-    }
-    input.setCustomValidity('');
+    refreshDateError(input, false);
+    if (!parsed || parsed < min || parsed > max) return;
     input.value = displayDate(parsed);
     picker.value = parsed;
   };
 
   if (locked) return;
+  if (input.value.trim()) showTyped();
 
   let typedDigits = input.value.replace(/\D/g, '');
   const formatTyped = event => {
@@ -132,8 +200,11 @@ function prepareDateInput(input) {
       next = digits.slice(0, 2) + '/' + digits.slice(2);
     }
     if (input.value !== next) input.value = next;
-    if (digits.length === 8) showTyped();
-    else if (!digits.length) picker.value = '';
+    if (digits.length === 8 || parseTypedDate(input.value)) showTyped();
+    else {
+      showDateError(input, '');
+      if (!digits.length) picker.value = '';
+    }
   };
   input.addEventListener('input', formatTyped, true);
   input.addEventListener('change', showTyped);
@@ -144,29 +215,27 @@ function prepareDateInput(input) {
   picker.addEventListener('input', () => {
     if (!picker.value) return;
     input.value = displayDate(picker.value);
-    input.setCustomValidity('');
+    showDateError(input, '');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
 
-function normalizeTypedDates() {
+function rewriteTypedDatesToIso() {
   const fields = [...document.querySelectorAll('#intake input[data-typed-date]')].filter(input => !input.readOnly);
-  const invalid = fields.find(input => {
-    if (!input.value.trim()) return input.required;
-    const iso = parseTypedDate(input.value);
-    return !iso || iso < input.min || iso > input.max;
-  });
-  if (invalid) {
-    invalid.setCustomValidity('Enter a date as DD/MM/YYYY.');
-    invalid.reportValidity();
-    return false;
-  }
   fields.forEach(input => {
-    const iso = parseTypedDate(input.value);
+    const iso = typedDateIso(input.value);
     if (!iso) return;
     input.value = iso;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
   });
+}
+
+function normalizeTypedDates() {
+  const invalid = reportTypedDates();
+  if (invalid) {
+    invalid.focus();
+    return false;
+  }
+  rewriteTypedDatesToIso();
   return true;
 }
 

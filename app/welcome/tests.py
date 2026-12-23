@@ -71,6 +71,18 @@ class DocumentTests(TestCase):
             "cart_package": ["wsg-student"],
             "birthday": "2008-12-07",
         }, today=date(2026, 12, 7))["birthday"], "7 December 2008")
+        self.assertEqual(build_document({
+            "day": "25th",
+            "cart_package": ["wsg-student"],
+            "birthday": "07/12/2008",
+        }, today=date(2026, 12, 7))["birthday"], "7 December 2008")
+        with self.assertRaises(FormError) as invalid:
+            build_document({
+                "day": "25th",
+                "cart_package": ["wsg-student"],
+                "birthday": "32/12/2008",
+            }, today=date(2026, 12, 7))
+        self.assertEqual(invalid.exception.message, "Enter a valid birthday.")
 
     def test_home_birthday_picker_defaults_eighteen_years_ago(self):
         response = Client().get("/")
@@ -170,7 +182,7 @@ class DocumentTests(TestCase):
             "cart_package": ["wsg-student", "wsg-student"],
             "cart_first": ["Thabo", "Aya"],
             "cart_surname": ["Mokoena", "Dlamini"],
-            "cart_birthday": ["2008-12-07", "2016-04-02"],
+            "cart_birthday": ["07/12/2008", "02/04/2016"],
             "cart_cell_country": ["ZA", "ZA"],
             "cart_cell_number": ["082 111 1111", ""],
             "cart_email": ["thabo@example.com", "aya@example.com"],

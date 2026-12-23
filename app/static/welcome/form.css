@@ -35,6 +35,8 @@ td, th { text-align: left; padding: 8px; border-bottom: 1px solid #cbd4de; verti
 @keyframes date-autofill { from { opacity: 0.99; } to { opacity: 1; } }
 .date-entry input[data-typed-date]:-webkit-autofill { animation-name: date-autofill; }
 .date-entry input.date-calendar:disabled { opacity: 1; cursor: default; }
+.date-error { margin: 6px 0 0; color: #8a1f1f; font-weight: 700; }
+.date-error[hidden] { display: none; }
 .address-find { position: relative; grid-column: 1 / -1; }
 .address-suggestions { position: absolute; z-index: 5; left: 0; right: 0; background: white; border: 1px solid #78899d; border-radius: 6px; margin-top: 4px; max-height: 220px; overflow: auto; }
 .address-suggestions button { display: block; width: 100%; margin: 0; text-align: left; background: white; color: #162333; font-weight: 400; border-radius: 0; padding: 8px 10px; }

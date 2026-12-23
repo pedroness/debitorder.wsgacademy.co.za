@@ -317,10 +317,12 @@ def parse_optional_date(value, label):
     text = (value or "").strip()
     if not text:
         return None
-    try:
-        return datetime.strptime(text, "%Y-%m-%d").date()
-    except ValueError as exc:
-        raise FormError(f"Enter a valid {label}.") from exc
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y"):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    raise FormError(f"Enter a valid {label}.")
 
 
 def field_list(data, name):

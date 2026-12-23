@@ -470,11 +470,21 @@ document.querySelectorAll('#intake input[type="date"]').forEach(prepareDateInput
 const addressField = intake.elements.namedItem('address');
 const addressSuggestions = document.querySelector('#address-suggestions');
 let addressTimer = 0;
+let chosenAddress = '';
 
 function hideAddressSuggestions() {
   addressSuggestions.hidden = true;
   addressSuggestions.replaceChildren();
   addressField.setAttribute('aria-expanded', 'false');
+}
+
+function chooseAddress(label) {
+  window.clearTimeout(addressTimer);
+  chosenAddress = label;
+  addressField.value = label;
+  hideAddressSuggestions();
+  addressField.focus();
+  scheduleSave();
 }
 
 function showAddressSuggestions(results) {
@@ -488,12 +498,13 @@ function showAddressSuggestions(results) {
     option.type = 'button';
     option.setAttribute('role', 'option');
     option.textContent = label;
-    option.addEventListener('mousedown', event => event.preventDefault());
-    option.addEventListener('click', () => {
-      addressField.value = label;
-      addressField.dispatchEvent(new Event('input', { bubbles: true }));
-      hideAddressSuggestions();
-      addressField.focus();
+    option.addEventListener('mousedown', event => {
+      event.preventDefault();
+      chooseAddress(label);
+    });
+    option.addEventListener('click', event => {
+      event.preventDefault();
+      chooseAddress(label);
     });
     addressSuggestions.append(option);
   });
@@ -504,6 +515,11 @@ function showAddressSuggestions(results) {
 addressField.addEventListener('input', () => {
   window.clearTimeout(addressTimer);
   const query = addressField.value.trim();
+  if (chosenAddress && query === chosenAddress) {
+    hideAddressSuggestions();
+    return;
+  }
+  chosenAddress = '';
   if (query.length < 3) {
     hideAddressSuggestions();
     return;
@@ -512,6 +528,7 @@ addressField.addEventListener('input', () => {
     fetch('/address/?q=' + encodeURIComponent(query), { headers: { Accept: 'application/json' } })
       .then(response => response.ok ? response.json() : { results: [] })
       .then(data => {
+        if (chosenAddress && addressField.value.trim() === chosenAddress) return;
         if (addressField.value.trim() !== query) return;
         showAddressSuggestions(Array.isArray(data.results) ? data.results : []);
       })
@@ -605,15 +622,46 @@ function syncPaymentChoice() {
 function paymentPersonComplete() {
   return paymentRequired.every(name => {
     const field = intake.elements.namedItem(name);
+    if (name === 'birthday') return reportDateField(field, false);
     return field.value.trim() !== '' && field.checkValidity();
   });
 }
 
+function revealDateField(input) {
+  const step = input.closest('.form-step');
+  if (step && step.hidden) showStep(steps.indexOf(step));
+  const item = input.closest('#cart-lines li');
+  if (item) {
+    const seatIndex = [...cartLines.children].indexOf(item);
+    if (cart[seatIndex] && !cart[seatIndex].open) {
+      cart[seatIndex].open = true;
+      updateCart();
+      const rebuilt = cartLines.children[seatIndex] && cartLines.children[seatIndex].querySelector('input[data-typed-date]');
+      if (rebuilt) {
+        reportDateField(rebuilt);
+        rebuilt.scrollIntoView({ block: 'center' });
+        return;
+      }
+    }
+  }
+  input.focus();
+  input.scrollIntoView({ block: 'center' });
+}
+
+function reportDates(root) {
+  const invalid = reportTypedDates(root);
+  if (!invalid) return true;
+  revealDateField(invalid);
+  return false;
+}
+
 function reportPaymentPerson() {
   if (!reportPhoneNumbers(document.querySelector('#step-payment'))) return false;
+  const birthday = intake.elements.namedItem('birthday');
+  if (!reportDateField(birthday)) return false;
   const invalid = paymentRequired
     .map(name => intake.elements.namedItem(name))
-    .find(field => field.value.trim() === '' || !field.checkValidity());
+    .find(field => field !== birthday && (field.value.trim() === '' || !field.checkValidity()));
   if (invalid) invalid.reportValidity();
   return !invalid;
 }
@@ -663,6 +711,7 @@ function advance(step) {
     return;
   }
   if (step.dataset.step === 'cart' && !reportPhoneNumbers(document.querySelector('#step-cart'))) return;
+  if (step.dataset.step === 'cart' && !reportDates(document.querySelector('#step-cart'))) return;
   if (step.dataset.step === 'cart' && !reportStudentEmails()) return;
   if (step.dataset.step === 'cart' && isUpfront()) {
     goToPreview();
@@ -726,7 +775,7 @@ function postCartFields() {
     ['cart_package', seat => seat.id],
     ['cart_first', seat => seat.firstName],
     ['cart_surname', seat => seat.surname],
-    ['cart_birthday', seat => seat.birthday],
+    ['cart_birthday', seat => typedDateIso(seat.birthday) || seat.birthday],
     ['cart_cell_country', seat => seat.cellCountry],
     ['cart_cell_number', seat => seat.cellNumber],
     ['cart_email', seat => seat.email]
@@ -750,14 +799,16 @@ function agreementReady() {
     return false;
   }
   if (!reportPhoneNumbers()) return false;
+  if (!reportDates()) return false;
   if (!reportStudentEmails()) return false;
   return true;
 }
 
 function goToPreview() {
   saveDraftNow();
-  if (!normalizeTypedDates()) return;
+  if (!reportDates()) return;
   if (!agreementReady()) return;
+  rewriteTypedDatesToIso();
   postCartFields();
   intake.action = intake.dataset.previewUrl;
   HTMLFormElement.prototype.submit.call(intake);
